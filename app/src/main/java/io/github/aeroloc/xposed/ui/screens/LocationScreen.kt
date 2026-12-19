@@ -429,7 +429,7 @@ fun LocationScreen(
         val showScrollContent = sheetHeightPx > middlePx + 0.5f
 
         // Full-bleed map behind the bottom sheet
-        if (tileProvider == TileProvider.TENCENT_STANDARD) {
+        if (tileProvider == TileProvider.TENCENT_STANDARD && tencentMapSdkKey.isNotBlank()) {
             TencentMapView(
                 latitudeWgs84 = config.latitude,
                 longitudeWgs84 = config.longitude,
