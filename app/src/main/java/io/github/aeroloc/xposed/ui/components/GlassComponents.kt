@@ -230,6 +230,7 @@ fun MapPickerWebView(
     onMapTapWgs84: (Double, Double) -> Unit,
     onCycleTileProvider: (() -> Unit)? = null,
     zoomController: MapZoomController? = null,
+    overlayTopPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -474,7 +475,7 @@ fun MapPickerWebView(
         Surface(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(10.dp),
+                .padding(start = 10.dp, top = 10.dp + overlayTopPadding),
             shape = CircleShape,
             color = overlayScrim,
             border = BorderStroke(0.75.dp, mapBorderColor)

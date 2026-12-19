@@ -9,9 +9,15 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,22 +29,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,8 +61,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,7 +86,6 @@ import com.itos.coui.layout.Divider as CouiDivider
 import com.itos.coui.layout.Group as CouiGroup
 import com.itos.coui.layout.Item as CouiItem
 import com.itos.coui.menu.rememberCouiWindowBackdrop
-import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.segmentbutton.SegmentedControl
 import com.itos.coui.switch.Switch as CouiSwitch
 import com.itos.coui.textfield.UnderlinedTextField
@@ -77,10 +96,10 @@ import io.github.aeroloc.xposed.model.CoordSystem
 import io.github.aeroloc.xposed.model.CoordTransform
 import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.LatLng
-import io.github.aeroloc.xposed.model.RealLocationFetcher
 import io.github.aeroloc.xposed.model.PlaceSearchItem
 import io.github.aeroloc.xposed.model.PlaceSearchResult
 import io.github.aeroloc.xposed.model.PlaceSearcher
+import io.github.aeroloc.xposed.model.RealLocationFetcher
 import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.MapPickerWebView
@@ -93,6 +112,8 @@ import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
+
+private val SHEET_MIN_MAP_VISIBLE = 150.dp
 
 private fun hasLocationPermission(context: Context): Boolean {
     return ContextCompat.checkSelfPermission(
@@ -215,6 +236,47 @@ fun LocationScreen(
         }
     }
 
+    val toggleJoystick: () -> Unit = {
+        if (joystickRunning) {
+            JoystickOverlayService.stop(context)
+            onShowMessage("悬浮摇杆已关闭")
+        } else if (!Settings.canDrawOverlays(context)) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            onShowMessage("请先授予“显示在其他应用上层”权限")
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            startJoystickService(false)
+        }
+    }
+
+    val requestRealLocate: () -> Unit = {
+        if (hasLocationPermission(context)) {
+            performRealLocate()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    val cycleTileProvider: () -> Unit = {
+        val entries = TileProvider.entries
+        val next = entries[(entries.indexOf(tileProvider) + 1) % entries.size]
+        AeroLocRepository.setTileProvider(next)
+        onShowMessage("已切换图源: ${next.label}")
+    }
+
     // Display coordinates converted to user's selected CoordSystem
     val displayPt = remember(config.latitude, config.longitude, coordSystem) {
         if (coordSystem == CoordSystem.GCJ02) {
@@ -246,12 +308,49 @@ fun LocationScreen(
     var searchQuery by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf<List<PlaceSearchItem>>(emptyList()) }
+    val sheetScrollState = rememberScrollState()
     val activeSearchSource = PlaceSearcher.resolveSource(
         tileProvider,
         defaultSearchProvider,
         amapApiKey,
         tencentApiKey
     )
+
+    val performSearch: () -> Unit = {
+        if (!searching && searchQuery.isNotBlank()) {
+            scope.launch {
+                searching = true
+                val source = PlaceSearcher.resolveSource(
+                    tileProvider,
+                    defaultSearchProvider,
+                    amapApiKey,
+                    tencentApiKey
+                )
+                val result = PlaceSearcher.search(
+                    query = searchQuery,
+                    source = source,
+                    amapKey = amapApiKey,
+                    tencentKey = tencentApiKey,
+                    nearLat = config.latitude,
+                    nearLng = config.longitude
+                )
+                searching = false
+                when (result) {
+                    is PlaceSearchResult.Success -> {
+                        searchResults = result.items
+                        sheetScrollState.animateScrollTo(0)
+                        if (result.items.isEmpty()) {
+                            onShowMessage("未找到匹配地点")
+                        }
+                    }
+                    is PlaceSearchResult.Error -> {
+                        searchResults = emptyList()
+                        onShowMessage(result.message)
+                    }
+                }
+            }
+        }
+    }
 
     // Persistent Add Favorite Dialog state
     var showFavDialog by rememberSaveable { mutableStateOf(false) }
@@ -261,481 +360,565 @@ fun LocationScreen(
         CouiDialogDefaults.material(CouiTheme.isDark)
     } else null
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .couiVerticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(bottom = contentPadding.calculateBottomPadding())
     ) {
-        // 1. Live Telemetry & Master Control Card
-        GlassCard(
+        val density = LocalDensity.current
+        val mapTopInset = contentPadding.calculateTopPadding()
+        val expandedHeight = (maxHeight - SHEET_MIN_MAP_VISIBLE).coerceAtLeast(240.dp)
+        val collapsedHeight = (maxHeight * 0.5f).coerceIn(240.dp, expandedHeight)
+        val collapsedPx = with(density) { collapsedHeight.toPx() }
+        val expandedPx = with(density) { expandedHeight.toPx() }
+
+        var sheetHeightPx by remember { mutableFloatStateOf(collapsedPx) }
+        LaunchedEffect(collapsedPx, expandedPx) {
+            sheetHeightPx = sheetHeightPx.coerceIn(collapsedPx, expandedPx)
+        }
+        val sheetDragState = rememberDraggableState { delta ->
+            sheetHeightPx = (sheetHeightPx - delta).coerceIn(collapsedPx, expandedPx)
+        }
+        val sheetHeightDp = with(density) { sheetHeightPx.toDp() }
+
+        // Full-bleed map behind the bottom sheet
+        MapPickerWebView(
+            latitudeWgs84 = config.latitude,
+            longitudeWgs84 = config.longitude,
+            tileProvider = tileProvider,
+            isDark = isDark,
+            onMapTapWgs84 = { wgsLat, wgsLng ->
+                AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
+            },
+            onCycleTileProvider = cycleTileProvider,
+            zoomController = mapZoomController,
+            overlayTopPadding = mapTopInset,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Floating map controls (zoom / real location)
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            elevated = true,
-            contentPadding = 18.dp
+                .align(Alignment.TopEnd)
+                .padding(top = mapTopInset + 12.dp, end = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    StatusPill(
-                        text = if (config.enabled) "虚拟定位运行中" else "待机",
-                        dotColor = if (config.enabled) {
-                            AtmosphericTokens.statusSuccess(isDark)
-                        } else {
-                            AtmosphericTokens.statusNeutral(isDark)
-                        }
-                    )
-                    Text(
-                        text = "${config.targetPackages.size} 个目标应用",
-                        style = TabularCompactStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                CouiSwitch(
-                    checked = config.enabled,
-                    onCheckedChange = { enabled ->
-                        AeroLocRepository.updateConfig { it.copy(enabled = enabled) }
-                        onShowMessage(if (enabled) "虚拟定位总开关已开启" else "虚拟定位总开关已关闭")
-                    }
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = formatCardinalCoordinates(displayPt.lat, displayPt.lng),
-                style = TabularDisplayStyle,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            MapControlButton(
+                icon = Icons.Filled.Add,
+                contentDescription = "放大地图",
+                onClick = { mapZoomController.zoomIn() }
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = String.format(
-                    Locale.US,
-                    "海拔 %.1fm · 精度 %.1fm · %s",
-                    config.altitude,
-                    config.accuracy,
-                    coordSystem.label
-                ),
-                style = TabularCompactStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            MapControlButton(
+                icon = Icons.Filled.Remove,
+                contentDescription = "缩小地图",
+                onClick = { mapZoomController.zoomOut() }
             )
-
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CouiButton(
-                    modifier = Modifier.weight(1f),
-                    style = if (joystickRunning) CouiButtonStyle.Secondary else CouiButtonStyle.Primary,
-                    onClick = {
-                        if (joystickRunning) {
-                            JoystickOverlayService.stop(context)
-                            onShowMessage("悬浮摇杆已关闭")
-                        } else if (!Settings.canDrawOverlays(context)) {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(intent)
-                            onShowMessage("请先授予“显示在其他应用上层”权限")
-                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                            != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            startJoystickService(false)
-                        }
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Gamepad,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (joystickRunning) "关闭悬浮摇杆" else "悬浮摇杆", maxLines = 1)
-                }
-
-                CouiButton(
-                    style = CouiButtonStyle.Secondary,
-                    onClick = {
-                        favNameDraft = ""
-                        showFavDialog = true
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.BookmarkAdd,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("收藏当前点", maxLines = 1)
-                }
-            }
+            MapControlButton(
+                icon = Icons.Filled.MyLocation,
+                contentDescription = "定位真实位置",
+                loading = locatingReal,
+                onClick = requestRealLocate
+            )
         }
 
-        // 2. Interactive Map Card (Search + Tile Dropdown + 1:1 Leaflet Map)
-        GlassCard(
+        // Draggable bottom sheet: search in the middle, functions below
+        Surface(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentPadding = 14.dp
+                .height(sheetHeightDp),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 18.dp,
+            border = BorderStroke(
+                0.75.dp,
+                if (isDark) Color.White.copy(alpha = 0.10f)
+                else MaterialTheme.colorScheme.outlineVariant
+            )
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                UnderlinedTextField(
-                    modifier = Modifier.weight(1f),
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "搜索地点 (${activeSearchSource.label})",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp)
-                )
-                CouiButton(
-                    style = CouiButtonStyle.Primary,
-                    contentPadding = PaddingValues(0.dp),
-                    enabled = !searching && searchQuery.isNotBlank(),
-                    onClick = {
-                        scope.launch {
-                            searching = true
-                            val source = PlaceSearcher.resolveSource(
-                                tileProvider,
-                                defaultSearchProvider,
-                                amapApiKey,
-                                tencentApiKey
-                            )
-                            val result = PlaceSearcher.search(
-                                query = searchQuery,
-                                source = source,
-                                amapKey = amapApiKey,
-                                tencentKey = tencentApiKey,
-                                nearLat = config.latitude,
-                                nearLng = config.longitude
-                            )
-                            searching = false
-                            when (result) {
-                                is PlaceSearchResult.Success -> {
-                                    searchResults = result.items
-                                    if (result.items.isEmpty()) {
-                                        onShowMessage("未找到匹配地点")
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .draggable(
+                            state = sheetDragState,
+                            orientation = Orientation.Vertical
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                    )
+                }
+
+                // Search bar (AMap-style floating pill)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 4.dp,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .padding(start = 16.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(21.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        BasicTextField(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 10.dp),
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            decorationBox = { innerTextField ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            text = "查找地点 (${activeSearchSource.label})",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
+                                    innerTextField()
                                 }
-                                is PlaceSearchResult.Error -> {
-                                    searchResults = emptyList()
-                                    onShowMessage(result.message)
+                            }
+                        )
+                        if (searchQuery.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        searchQuery = ""
+                                        searchResults = emptyList()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "清空搜索",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        val canSearch = !searching && searchQuery.isNotBlank()
+                        Surface(
+                            modifier = Modifier.size(40.dp),
+                            shape = CircleShape,
+                            color = if (canSearch) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            enabled = canSearch,
+                            onClick = performSearch
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (searching) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.Search,
+                                        contentDescription = "搜索",
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (canSearch) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
                                 }
                             }
                         }
                     }
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = "搜索", modifier = Modifier.size(18.dp))
                 }
-            }
 
-            if (searchResults.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    searchResults.take(4).forEach { result ->
+                Spacer(Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(sheetScrollState)
+                        .padding(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (searchResults.isNotEmpty()) {
+                        GlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            contentPadding = 8.dp
+                        ) {
+                            searchResults.take(4).forEachIndexed { idx, result ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            AeroLocRepository.updateLiveCoordinates(
+                                                result.lat,
+                                                result.lng,
+                                                forceLocalFlush = true
+                                            )
+                                            searchResults = emptyList()
+                                            onShowMessage("已定位至: ${result.displayName.take(24)}")
+                                        }
+                                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Filled.MyLocation,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = result.displayName,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (idx < minOf(searchResults.size, 4) - 1) CouiDivider()
+                            }
+                        }
+                    }
+
+                    // Quick function grid
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        QuickActionItem(
+                            label = if (joystickRunning) "关闭摇杆" else "悬浮摇杆",
+                            icon = Icons.Filled.Gamepad,
+                            accent = MaterialTheme.colorScheme.primary,
+                            active = joystickRunning,
+                            onClick = toggleJoystick,
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionItem(
+                            label = "收藏当前点",
+                            icon = Icons.Filled.BookmarkAdd,
+                            accent = MaterialTheme.colorScheme.tertiary,
+                            onClick = {
+                                favNameDraft = ""
+                                showFavDialog = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionItem(
+                            label = if (locatingReal) "定位中…" else "真实位置",
+                            icon = Icons.Filled.MyLocation,
+                            accent = AtmosphericTokens.statusSuccess(isDark),
+                            loading = locatingReal,
+                            onClick = requestRealLocate,
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionItem(
+                            label = "切换图源",
+                            icon = Icons.Filled.Layers,
+                            accent = Color(0xFF8B5CF6),
+                            onClick = cycleTileProvider,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    // Live telemetry & master switch
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        contentPadding = 16.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                StatusPill(
+                                    text = if (config.enabled) "虚拟定位运行中" else "待机",
+                                    dotColor = if (config.enabled) {
+                                        AtmosphericTokens.statusSuccess(isDark)
+                                    } else {
+                                        AtmosphericTokens.statusNeutral(isDark)
+                                    }
+                                )
+                                Text(
+                                    text = "${config.targetPackages.size} 个目标应用",
+                                    style = TabularCompactStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            CouiSwitch(
+                                checked = config.enabled,
+                                onCheckedChange = { enabled ->
+                                    AeroLocRepository.updateConfig { it.copy(enabled = enabled) }
+                                    onShowMessage(if (enabled) "虚拟定位总开关已开启" else "虚拟定位总开关已关闭")
+                                }
+                            )
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = formatCardinalCoordinates(displayPt.lat, displayPt.lng),
+                            style = TabularDisplayStyle,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "海拔 %.1fm · 精度 %.1fm · %s",
+                                config.altitude,
+                                config.accuracy,
+                                coordSystem.label
+                            ),
+                            style = TabularCompactStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Map source selector
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        contentPadding = 14.dp
+                    ) {
+                        Text(
+                            text = "地图图源",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        SelectionDropdown(
+                            modifier = Modifier.fillMaxWidth(),
+                            options = TileProvider.entries,
+                            selected = tileProvider,
+                            optionLabel = { it.label },
+                            onSelect = { AeroLocRepository.setTileProvider(it) }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "当前搜索源：${activeSearchSource.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // Manual Coordinate Input + WGS-84 / GCJ-02 Toggle (2+1 layout)
+                    CouiGroup(
+                        title = "手动精确坐标",
+                        footer = "系统底层始终以 WGS-84 注入；选择 GCJ-02 模式时界面自动完成火星坐标互转。",
+                        colors = pageColors
+                    ) {
+                        SegmentedControl(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            labels = CoordSystem.entries.map { it.label },
+                            selectedIndex = coordSystem.ordinal,
+                            onSelected = { idx ->
+                                CoordSystem.entries.getOrNull(idx)?.let { AeroLocRepository.setCoordSystem(it) }
+                            }
+                        )
+                        CouiDivider()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            UnderlinedTextField(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .onFocusChanged { latFocused = it.isFocused },
+                                value = latInput,
+                                onValueChange = { latInput = it },
+                                title = "纬度",
+                                placeholder = "39.904200",
+                                minLines = 1,
+                                maxLines = 1,
+                                contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
+                            )
+                            UnderlinedTextField(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .onFocusChanged { lngFocused = it.isFocused },
+                                value = lngInput,
+                                onValueChange = { lngInput = it },
+                                title = "经度",
+                                placeholder = "116.407400",
+                                minLines = 1,
+                                maxLines = 1,
+                                contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
+                            )
+                        }
+                        UnderlinedTextField(
+                            modifier = Modifier.onFocusChanged { altFocused = it.isFocused },
+                            value = altInput,
+                            onValueChange = { altInput = it },
+                            title = "海拔 (米)",
+                            placeholder = "43.5",
+                            minLines = 1,
+                            maxLines = 1
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            CouiButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                style = CouiButtonStyle.Primary,
+                                onClick = {
+                                    val parsedLat = CoordValidator.parseFiniteDouble(latInput)
+                                    val parsedLng = CoordValidator.parseFiniteDouble(lngInput)
+                                    val parsedAlt = CoordValidator.parseFiniteDouble(altInput)
+                                    if (parsedLat == null || !CoordValidator.isValidLat(parsedLat)) {
+                                        onShowMessage("请输入有效的纬度 (-90 ~ 90)")
+                                        return@CouiButton
+                                    }
+                                    if (parsedLng == null || !CoordValidator.isValidLng(parsedLng)) {
+                                        onShowMessage("请输入有效的经度 (-180 ~ 180)")
+                                        return@CouiButton
+                                    }
+                                    if (parsedAlt == null || !CoordValidator.isValidAlt(parsedAlt)) {
+                                        onShowMessage("请输入有效的海拔 (-500 ~ 100000 米)")
+                                        return@CouiButton
+                                    }
+                                    val wgs = if (coordSystem == CoordSystem.GCJ02) {
+                                        CoordTransform.gcj02ToWgs84(parsedLat, parsedLng)
+                                    } else {
+                                        LatLng(parsedLat, parsedLng)
+                                    }
+                                    focusManager.clearFocus()
                                     AeroLocRepository.updateLiveCoordinates(
-                                        result.lat,
-                                        result.lng,
+                                        wgs.lat,
+                                        wgs.lng,
+                                        parsedAlt,
                                         forceLocalFlush = true
                                     )
-                                    searchResults = emptyList()
-                                    onShowMessage("已定位至: ${result.displayName.take(24)}")
+                                    onShowMessage("已更新目标坐标")
                                 }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Filled.MyLocation,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = result.displayName,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "地图图源",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-            SelectionDropdown(
-                modifier = Modifier.fillMaxWidth(),
-                options = TileProvider.entries,
-                selected = tileProvider,
-                optionLabel = { it.label },
-                onSelect = { AeroLocRepository.setTileProvider(it) }
-            )
-
-            Spacer(Modifier.height(10.dp))
-            MapPickerWebView(
-                latitudeWgs84 = config.latitude,
-                longitudeWgs84 = config.longitude,
-                tileProvider = tileProvider,
-                isDark = isDark,
-                onMapTapWgs84 = { wgsLat, wgsLng ->
-                    AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
-                },
-                onCycleTileProvider = {
-                    val entries = TileProvider.entries
-                    val next = entries[(entries.indexOf(tileProvider) + 1) % entries.size]
-                    AeroLocRepository.setTileProvider(next)
-                    onShowMessage("已切换图源: ${next.label}")
-                },
-                zoomController = mapZoomController,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-            )
-
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CouiButton(
-                    modifier = Modifier.weight(0.8f),
-                    style = CouiButtonStyle.Secondary,
-                    contentPadding = PaddingValues(0.dp),
-                    onClick = { mapZoomController.zoomOut() }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Remove,
-                        contentDescription = "缩小地图",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                CouiButton(
-                    modifier = Modifier.weight(0.8f),
-                    style = CouiButtonStyle.Secondary,
-                    contentPadding = PaddingValues(0.dp),
-                    onClick = { mapZoomController.zoomIn() }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = "放大地图",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                CouiButton(
-                    modifier = Modifier.weight(1.8f),
-                    style = CouiButtonStyle.Primary,
-                    enabled = !locatingReal,
-                    onClick = {
-                        if (hasLocationPermission(context)) {
-                            performRealLocate()
-                        } else {
-                            locationPermissionLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                    Manifest.permission.ACCESS_COARSE_LOCATION
-                                )
-                            )
-                        }
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.MyLocation,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (locatingReal) "定位中…" else "真实位置", maxLines = 1)
-                }
-            }
-        }
-
-        // 3. Manual Coordinate Input + WGS-84 / GCJ-02 Toggle (2+1 layout)
-        CouiGroup(
-            title = "手动精确坐标",
-            footer = "系统底层始终以 WGS-84 注入；选择 GCJ-02 模式时界面自动完成火星坐标互转。",
-            colors = pageColors
-        ) {
-            SegmentedControl(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                labels = CoordSystem.entries.map { it.label },
-                selectedIndex = coordSystem.ordinal,
-                onSelected = { idx ->
-                    CoordSystem.entries.getOrNull(idx)?.let { AeroLocRepository.setCoordSystem(it) }
-                }
-            )
-            CouiDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                UnderlinedTextField(
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { latFocused = it.isFocused },
-                    value = latInput,
-                    onValueChange = { latInput = it },
-                    title = "纬度",
-                    placeholder = "39.904200",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
-                )
-                UnderlinedTextField(
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { lngFocused = it.isFocused },
-                    value = lngInput,
-                    onValueChange = { lngInput = it },
-                    title = "经度",
-                    placeholder = "116.407400",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
-                )
-            }
-            UnderlinedTextField(
-                modifier = Modifier.onFocusChanged { altFocused = it.isFocused },
-                value = altInput,
-                onValueChange = { altInput = it },
-                title = "海拔 (米)",
-                placeholder = "43.5",
-                minLines = 1,
-                maxLines = 1
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                CouiButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    style = CouiButtonStyle.Primary,
-                    onClick = {
-                        val parsedLat = CoordValidator.parseFiniteDouble(latInput)
-                        val parsedLng = CoordValidator.parseFiniteDouble(lngInput)
-                        val parsedAlt = CoordValidator.parseFiniteDouble(altInput)
-                        if (parsedLat == null || !CoordValidator.isValidLat(parsedLat)) {
-                            onShowMessage("请输入有效的纬度 (-90 ~ 90)")
-                            return@CouiButton
-                        }
-                        if (parsedLng == null || !CoordValidator.isValidLng(parsedLng)) {
-                            onShowMessage("请输入有效的经度 (-180 ~ 180)")
-                            return@CouiButton
-                        }
-                        if (parsedAlt == null || !CoordValidator.isValidAlt(parsedAlt)) {
-                            onShowMessage("请输入有效的海拔 (-500 ~ 100000 米)")
-                            return@CouiButton
-                        }
-                        val wgs = if (coordSystem == CoordSystem.GCJ02) {
-                            CoordTransform.gcj02ToWgs84(parsedLat, parsedLng)
-                        } else {
-                            LatLng(parsedLat, parsedLng)
-                        }
-                        focusManager.clearFocus()
-                        AeroLocRepository.updateLiveCoordinates(wgs.lat, wgs.lng, parsedAlt, forceLocalFlush = true)
-                        onShowMessage("已更新目标坐标")
-                    }
-                ) {
-                    Text("应用坐标", maxLines = 1)
-                }
-            }
-        }
-
-        // 4. Favorite Locations List
-        CouiGroup(
-            title = "收藏地点 (${favorites.size})",
-            colors = pageColors
-        ) {
-            if (favorites.isEmpty()) {
-                CouiItem(
-                    title = { Text("暂无收藏地点", color = pageColors.summary) },
-                    summary = { Text("点击上方“收藏当前点”按钮保存常用位置", color = pageColors.summary) }
-                )
-            } else {
-                favorites.forEachIndexed { idx, fav ->
-                    val favDisplayPt = if (coordSystem == CoordSystem.GCJ02) {
-                        CoordTransform.wgs84ToGcj02(fav.latitude, fav.longitude)
-                    } else {
-                        LatLng(fav.latitude, fav.longitude)
-                    }
-                    CouiItem(
-                        onClick = {
-                            AeroLocRepository.updateLiveCoordinates(
-                                fav.latitude,
-                                fav.longitude,
-                                fav.altitude,
-                                forceLocalFlush = true
-                            )
-                            onShowMessage("已切换至 ${fav.name}")
-                        },
-                        title = { Text(fav.name, color = pageColors.title, fontWeight = FontWeight.Medium) },
-                        summary = {
-                            Text(
-                                text = String.format(
-                                    Locale.US,
-                                    "%.5f, %.5f · %.0fm (%s)",
-                                    favDisplayPt.lat,
-                                    favDisplayPt.lng,
-                                    fav.altitude,
-                                    coordSystem.label
-                                ),
-                                style = TabularCompactStyle,
-                                color = pageColors.summary
-                            )
-                        },
-                        trailing = {
-                            CouiButton(
-                                style = CouiButtonStyle.Transparent,
-                                contentPadding = PaddingValues(0.dp),
-                                onClick = { AeroLocRepository.removeFavorite(fav.id) }
                             ) {
-                                Icon(
-                                    Icons.Filled.DeleteOutline,
-                                    contentDescription = "删除收藏",
-                                    modifier = Modifier.size(20.dp),
-                                    tint = pageColors.summary
-                                )
+                                Text("应用坐标", maxLines = 1)
                             }
                         }
-                    )
-                    if (idx < favorites.lastIndex) CouiDivider()
+                    }
+
+                    // Favorite Locations List
+                    CouiGroup(
+                        title = "收藏地点 (${favorites.size})",
+                        colors = pageColors
+                    ) {
+                        if (favorites.isEmpty()) {
+                            CouiItem(
+                                title = { Text("暂无收藏地点", color = pageColors.summary) },
+                                summary = {
+                                    Text(
+                                        "点击上方“收藏当前点”按钮保存常用位置",
+                                        color = pageColors.summary
+                                    )
+                                }
+                            )
+                        } else {
+                            favorites.forEachIndexed { idx, fav ->
+                                val favDisplayPt = if (coordSystem == CoordSystem.GCJ02) {
+                                    CoordTransform.wgs84ToGcj02(fav.latitude, fav.longitude)
+                                } else {
+                                    LatLng(fav.latitude, fav.longitude)
+                                }
+                                CouiItem(
+                                    onClick = {
+                                        AeroLocRepository.updateLiveCoordinates(
+                                            fav.latitude,
+                                            fav.longitude,
+                                            fav.altitude,
+                                            forceLocalFlush = true
+                                        )
+                                        onShowMessage("已切换至 ${fav.name}")
+                                    },
+                                    title = {
+                                        Text(
+                                            fav.name,
+                                            color = pageColors.title,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    },
+                                    summary = {
+                                        Text(
+                                            text = String.format(
+                                                Locale.US,
+                                                "%.5f, %.5f · %.0fm (%s)",
+                                                favDisplayPt.lat,
+                                                favDisplayPt.lng,
+                                                fav.altitude,
+                                                coordSystem.label
+                                            ),
+                                            style = TabularCompactStyle,
+                                            color = pageColors.summary
+                                        )
+                                    },
+                                    trailing = {
+                                        CouiButton(
+                                            style = CouiButtonStyle.Transparent,
+                                            contentPadding = PaddingValues(0.dp),
+                                            onClick = { AeroLocRepository.removeFavorite(fav.id) }
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.DeleteOutline,
+                                                contentDescription = "删除收藏",
+                                                modifier = Modifier.size(20.dp),
+                                                tint = pageColors.summary
+                                            )
+                                        }
+                                    }
+                                )
+                                if (idx < favorites.lastIndex) CouiDivider()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -778,4 +961,89 @@ fun LocationScreen(
         material = dialogMaterial,
         backdrop = windowBackdrop
     )
+}
+
+@Composable
+private fun MapControlButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    loading: Boolean = false
+) {
+    Surface(
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        shadowElevation = 4.dp,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        enabled = !loading,
+        onClick = onClick
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickActionItem(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    loading: Boolean = false
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = !loading, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            modifier = Modifier.size(50.dp),
+            shape = CircleShape,
+            color = if (active) accent else accent.copy(alpha = 0.14f),
+            contentColor = if (active) Color.White else accent
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = accent
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }

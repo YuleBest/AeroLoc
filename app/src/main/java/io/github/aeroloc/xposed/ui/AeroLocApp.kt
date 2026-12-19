@@ -69,19 +69,21 @@ fun AeroLocApp() {
                 CouiScaffold(
                     containerColor = pageBackground,
                     topBar = {
-                        CouiTopAppBar(
-                            title = {
-                                Text(
-                                    when (selectedTab) {
-                                        AeroLocTab.LOCATION -> "AeroLoc"
-                                        AeroLocTab.ROUTE -> "轨迹与摇杆"
-                                        AeroLocTab.APPS -> "目标应用分流"
-                                        AeroLocTab.ENGINE -> "API 102 引擎"
-                                    }
-                                )
-                            },
-                            colors = CouiTopAppBarDefaults.colors(backgroundColor = Color.Transparent)
-                        )
+                        if (selectedTab != AeroLocTab.LOCATION) {
+                            CouiTopAppBar(
+                                title = {
+                                    Text(
+                                        when (selectedTab) {
+                                            AeroLocTab.ROUTE -> "轨迹与摇杆"
+                                            AeroLocTab.APPS -> "目标应用分流"
+                                            AeroLocTab.ENGINE -> "API 102 引擎"
+                                            else -> "AeroLoc"
+                                        }
+                                    )
+                                },
+                                colors = CouiTopAppBarDefaults.colors(backgroundColor = Color.Transparent)
+                            )
+                        }
                     },
                     bottomBar = {
                         AeroLocBottomBar(
