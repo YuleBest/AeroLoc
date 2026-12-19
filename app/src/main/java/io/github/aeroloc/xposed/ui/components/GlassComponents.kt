@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -156,8 +157,12 @@ fun StatusPill(
 
 class MapJsBridge(
     private val onTapWgs84: (Double, Double) -> Unit,
-    private val onTileStatusChanged: (Boolean) -> Unit = {}
+    private val onTileStatusChanged: (Boolean) -> Unit = {},
+    private val bottomInsetProvider: () -> Int = { 0 }
 ) {
+    @JavascriptInterface
+    fun getBottomInsetPx(): Int = bottomInsetProvider()
+
     @JavascriptInterface
     fun onMapTap(lat: Double, lng: Double, isGcj02: Boolean) {
         if (!CoordValidator.isValidLat(lat) || !CoordValidator.isValidLng(lng)) return
@@ -231,6 +236,7 @@ fun MapPickerWebView(
     onCycleTileProvider: (() -> Unit)? = null,
     zoomController: MapZoomController? = null,
     overlayTopPadding: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -254,6 +260,8 @@ fun MapPickerWebView(
     val latestMapPoint by rememberUpdatedState(mapPoint)
     val latestWaypoints by rememberUpdatedState(waypoints)
     val latestEffectiveTile by rememberUpdatedState(effectiveTile)
+    val bottomInsetPx = with(LocalDensity.current) { bottomInset.roundToPx() }
+    val latestBottomInsetPx by rememberUpdatedState(bottomInsetPx)
 
     val htmlContent = remember(effectiveTile, isDark) {
         buildLeafletHtml(effectiveTile, isDark)
@@ -285,6 +293,12 @@ fun MapPickerWebView(
             mapPoint.lng
         )
         wv.evaluateJavascript(js, null)
+    }
+
+    // Notify Leaflet of the covered bottom area so the marker stays centered in the visible map region
+    LaunchedEffect(bottomInsetPx, webViewRef) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        wv.evaluateJavascript("if(window.refreshBottomInset){window.refreshBottomInset();}", null)
     }
 
     // Decoupled route update (runs ONLY when waypoints list or tile coordinate system changes)
@@ -355,7 +369,8 @@ fun MapPickerWebView(
                             },
                             onTileStatusChanged = { hasError ->
                                 post { tileError = hasError }
-                            }
+                            },
+                            bottomInsetProvider = { latestBottomInsetPx }
                         ),
                         "AeroLocBridge"
                     )
@@ -386,6 +401,7 @@ fun MapPickerWebView(
                             )
                             view?.evaluateJavascript(markerJs, null)
                             view?.evaluateJavascript("if(window.updateRoute){window.updateRoute($wpJson);}", null)
+                            view?.evaluateJavascript("if(window.refreshBottomInset){window.refreshBottomInset();}", null)
                         }
 
                         override fun onReceivedError(
@@ -618,9 +634,41 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
     var polyline = L.polyline([], { color: '$accentHex', weight: 3.5, opacity: 0.92 }).addTo(map);
     var wpLayer = L.layerGroup().addTo(map);
     var hasCentered = false;
+    var lastTarget = null;
+    var centeredTarget = null;
+    var bottomInsetPx = 0;
+
+    function getBottomInsetPx() {
+      try {
+        if (window.AeroLocBridge && window.AeroLocBridge.getBottomInsetPx) {
+          return Number(window.AeroLocBridge.getBottomInsetPx()) || 0;
+        }
+      } catch (e) {}
+      return 0;
+    }
+
+    bottomInsetPx = getBottomInsetPx();
+
+    function centerOnPoint(lat, lng) {
+      var zoom = map.getZoom();
+      var targetPoint = map.project(L.latLng(lat, lng), zoom);
+      var centerPoint = targetPoint.add([0, bottomInsetPx / 2]);
+      var centerLatLng = map.unproject(centerPoint, zoom);
+      map.setView(centerLatLng, zoom, { animate: false });
+      centeredTarget = [lat, lng];
+      hasCentered = true;
+    }
+
+    window.refreshBottomInset = function() {
+      bottomInsetPx = getBottomInsetPx();
+      if (lastTarget) {
+        centerOnPoint(lastTarget[0], lastTarget[1]);
+      }
+    };
 
     map.on('click', function(e) {
       marker.setLatLng(e.latlng);
+      lastTarget = [e.latlng.lat, e.latlng.lng];
       if (window.AeroLocBridge) {
         window.AeroLocBridge.onMapTap(e.latlng.lat, e.latlng.lng, $isGcj);
       }
@@ -628,10 +676,10 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
 
     window.updateMarker = function(lat, lng) {
       if (!isFinite(lat) || !isFinite(lng)) return;
+      lastTarget = [lat, lng];
       marker.setLatLng([lat, lng]);
-      if (!hasCentered || map.distance(map.getCenter(), [lat, lng]) > 1500) {
-        map.setView([lat, lng], map.getZoom());
-        hasCentered = true;
+      if (!hasCentered || !centeredTarget || map.distance(centeredTarget, [lat, lng]) > 1500) {
+        centerOnPoint(lat, lng);
       }
     };
 

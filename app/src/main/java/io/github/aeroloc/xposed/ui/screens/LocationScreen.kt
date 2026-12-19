@@ -393,6 +393,7 @@ fun LocationScreen(
             onCycleTileProvider = cycleTileProvider,
             zoomController = mapZoomController,
             overlayTopPadding = mapTopInset,
+            bottomInset = sheetHeightDp,
             modifier = Modifier.fillMaxSize()
         )
 
