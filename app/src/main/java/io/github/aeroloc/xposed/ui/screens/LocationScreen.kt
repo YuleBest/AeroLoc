@@ -9,6 +9,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,11 +112,14 @@ import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 
+private val SHEET_COLLAPSED_HEIGHT = 88.dp
 private val SHEET_MIN_MAP_VISIBLE = 150.dp
+private const val SHEET_SNAP_VELOCITY_PX_PER_SEC = 850f
 
 private fun hasLocationPermission(context: Context): Boolean {
     return ContextCompat.checkSelfPermission(
@@ -308,6 +314,7 @@ fun LocationScreen(
     var searchQuery by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf<List<PlaceSearchItem>>(emptyList()) }
+    var expandSheetRequest by remember { mutableStateOf(0) }
     val sheetScrollState = rememberScrollState()
     val activeSearchSource = PlaceSearcher.resolveSource(
         tileProvider,
@@ -339,7 +346,9 @@ fun LocationScreen(
                     is PlaceSearchResult.Success -> {
                         searchResults = result.items
                         sheetScrollState.animateScrollTo(0)
-                        if (result.items.isEmpty()) {
+                        if (result.items.isNotEmpty()) {
+                            expandSheetRequest++
+                        } else {
                             onShowMessage("未找到匹配地点")
                         }
                     }
@@ -367,16 +376,42 @@ fun LocationScreen(
     ) {
         val density = LocalDensity.current
         val mapTopInset = contentPadding.calculateTopPadding()
-        val expandedHeight = (maxHeight - SHEET_MIN_MAP_VISIBLE).coerceAtLeast(240.dp)
-        val collapsedHeight = (maxHeight * 0.5f).coerceIn(240.dp, expandedHeight)
+        val expandedHeight = (maxHeight - SHEET_MIN_MAP_VISIBLE)
+            .coerceAtLeast(SHEET_COLLAPSED_HEIGHT + 160.dp)
+        val collapsedHeight = SHEET_COLLAPSED_HEIGHT.coerceAtMost(expandedHeight)
         val collapsedPx = with(density) { collapsedHeight.toPx() }
         val expandedPx = with(density) { expandedHeight.toPx() }
 
         var sheetHeightPx by remember { mutableFloatStateOf(collapsedPx) }
+        var snapJob by remember { mutableStateOf<Job?>(null) }
         LaunchedEffect(collapsedPx, expandedPx) {
             sheetHeightPx = sheetHeightPx.coerceIn(collapsedPx, expandedPx)
         }
+
+        val animateSheetTo: (Float) -> Unit = { target ->
+            snapJob?.cancel()
+            snapJob = scope.launch {
+                animate(
+                    initialValue = sheetHeightPx,
+                    targetValue = target,
+                    animationSpec = tween(
+                        durationMillis = 260,
+                        easing = FastOutSlowInEasing
+                    )
+                ) { value, _ ->
+                    sheetHeightPx = value
+                }
+            }
+        }
+
+        LaunchedEffect(expandSheetRequest) {
+            if (expandSheetRequest > 0) {
+                animateSheetTo(expandedPx)
+            }
+        }
+
         val sheetDragState = rememberDraggableState { delta ->
+            snapJob?.cancel()
             sheetHeightPx = (sheetHeightPx - delta).coerceIn(collapsedPx, expandedPx)
         }
         val sheetHeightDp = with(density) { sheetHeightPx.toDp() }
@@ -437,14 +472,27 @@ fun LocationScreen(
                 else MaterialTheme.colorScheme.outlineVariant
             )
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(28.dp)
                         .draggable(
                             state = sheetDragState,
-                            orientation = Orientation.Vertical
+                            orientation = Orientation.Vertical,
+                            onDragStopped = { velocity ->
+                                val target = when {
+                                    velocity > SHEET_SNAP_VELOCITY_PX_PER_SEC -> collapsedPx
+                                    velocity < -SHEET_SNAP_VELOCITY_PX_PER_SEC -> expandedPx
+                                    sheetHeightPx < (collapsedPx + expandedPx) / 2f -> collapsedPx
+                                    else -> expandedPx
+                                }
+                                animateSheetTo(target)
+                            }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -561,7 +609,88 @@ fun LocationScreen(
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
+
+                // Fixed quick function grid
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    QuickActionItem(
+                        label = if (joystickRunning) "关闭摇杆" else "悬浮摇杆",
+                        icon = Icons.Filled.Gamepad,
+                        accent = MaterialTheme.colorScheme.primary,
+                        active = joystickRunning,
+                        onClick = toggleJoystick,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionItem(
+                        label = "收藏当前点",
+                        icon = Icons.Filled.BookmarkAdd,
+                        accent = MaterialTheme.colorScheme.tertiary,
+                        onClick = {
+                            favNameDraft = ""
+                            showFavDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionItem(
+                        label = if (locatingReal) "定位中…" else "真实位置",
+                        icon = Icons.Filled.MyLocation,
+                        accent = AtmosphericTokens.statusSuccess(isDark),
+                        loading = locatingReal,
+                        onClick = requestRealLocate,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickActionItem(
+                        label = "切换图源",
+                        icon = Icons.Filled.Layers,
+                        accent = Color(0xFF8B5CF6),
+                        onClick = cycleTileProvider,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // Fixed virtual-location master switch
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        StatusPill(
+                            text = if (config.enabled) "虚拟定位运行中" else "待机",
+                            dotColor = if (config.enabled) {
+                                AtmosphericTokens.statusSuccess(isDark)
+                            } else {
+                                AtmosphericTokens.statusNeutral(isDark)
+                            }
+                        )
+                        Text(
+                            text = "${config.targetPackages.size} 个目标应用",
+                            style = TabularCompactStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    CouiSwitch(
+                        checked = config.enabled,
+                        onCheckedChange = { enabled ->
+                            AeroLocRepository.updateConfig { it.copy(enabled = enabled) }
+                            onShowMessage(if (enabled) "虚拟定位总开关已开启" else "虚拟定位总开关已关闭")
+                        }
+                    )
+                }
+
+                Spacer(Modifier.height(6.dp))
 
                 Column(
                     modifier = Modifier
@@ -615,88 +744,13 @@ fun LocationScreen(
                         }
                     }
 
-                    // Quick function grid
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        QuickActionItem(
-                            label = if (joystickRunning) "关闭摇杆" else "悬浮摇杆",
-                            icon = Icons.Filled.Gamepad,
-                            accent = MaterialTheme.colorScheme.primary,
-                            active = joystickRunning,
-                            onClick = toggleJoystick,
-                            modifier = Modifier.weight(1f)
-                        )
-                        QuickActionItem(
-                            label = "收藏当前点",
-                            icon = Icons.Filled.BookmarkAdd,
-                            accent = MaterialTheme.colorScheme.tertiary,
-                            onClick = {
-                                favNameDraft = ""
-                                showFavDialog = true
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        QuickActionItem(
-                            label = if (locatingReal) "定位中…" else "真实位置",
-                            icon = Icons.Filled.MyLocation,
-                            accent = AtmosphericTokens.statusSuccess(isDark),
-                            loading = locatingReal,
-                            onClick = requestRealLocate,
-                            modifier = Modifier.weight(1f)
-                        )
-                        QuickActionItem(
-                            label = "切换图源",
-                            icon = Icons.Filled.Layers,
-                            accent = Color(0xFF8B5CF6),
-                            onClick = cycleTileProvider,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    // Live telemetry & master switch
+                    // Current coordinates telemetry
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                         contentPadding = 16.dp
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                StatusPill(
-                                    text = if (config.enabled) "虚拟定位运行中" else "待机",
-                                    dotColor = if (config.enabled) {
-                                        AtmosphericTokens.statusSuccess(isDark)
-                                    } else {
-                                        AtmosphericTokens.statusNeutral(isDark)
-                                    }
-                                )
-                                Text(
-                                    text = "${config.targetPackages.size} 个目标应用",
-                                    style = TabularCompactStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            CouiSwitch(
-                                checked = config.enabled,
-                                onCheckedChange = { enabled ->
-                                    AeroLocRepository.updateConfig { it.copy(enabled = enabled) }
-                                    onShowMessage(if (enabled) "虚拟定位总开关已开启" else "虚拟定位总开关已关闭")
-                                }
-                            )
-                        }
-
-                        Spacer(Modifier.height(12.dp))
                         Text(
                             text = formatCardinalCoordinates(displayPt.lat, displayPt.lng),
                             style = TabularDisplayStyle,

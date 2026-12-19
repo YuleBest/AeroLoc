@@ -599,7 +599,8 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
 
     var tileLayer = L.tileLayer('$tileUrl', {
       subdomains: $subdomains,
-      maxZoom: 19,
+      maxZoom: ${if (tileProvider == TileProvider.TENCENT_STANDARD) 18 else 19},
+      detectRetina: true,
       zIndex: 2,
       attribution: '$attribution'${if (isTms) ",\n      tms: true" else ""}
     }).addTo(map);
