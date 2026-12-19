@@ -156,7 +156,7 @@ fun TencentMapView(
                     .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
                         override fun onAuthFail(code: Int, message: String?) {
                             mainHandler.post {
-                                authError = "地图鉴权失败($code): ${message ?: "请检查 SDK Key、包名与 SHA1"}"
+                                authError = "地图鉴权失败($code): ${message ?: "请检查腾讯地图 SDK Key"}"
                             }
                         }
 

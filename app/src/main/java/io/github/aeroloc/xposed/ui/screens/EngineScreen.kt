@@ -338,7 +338,7 @@ fun EngineScreen(
         // 4. Search Provider & Custom API Keys
         CouiGroup(
             title = "搜索、地图 SDK 与自定义 Key",
-            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（需绑定包名与签名 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。",
+            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。",
             colors = pageColors
         ) {
             Column(
@@ -414,7 +414,7 @@ fun EngineScreen(
                         AeroLocRepository.setTencentMapSdkKey(value)
                     },
                     title = "腾讯地图 SDK Key",
-                    placeholder = "Android 地图 SDK Key（绑定包名与 SHA1，留空用瓦片）",
+                    placeholder = "Android 地图 SDK Key（留空则使用瓦片地图）",
                     minLines = 1,
                     maxLines = 1,
                     contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
