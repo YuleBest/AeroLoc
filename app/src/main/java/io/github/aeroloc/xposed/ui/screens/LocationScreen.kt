@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -418,6 +419,12 @@ fun LocationScreen(
             sheetHeightPx = (sheetHeightPx - delta).coerceIn(collapsedPx, expandedPx)
         }
         val sheetHeightDp = with(density) { sheetHeightPx.toDp() }
+        val navInsetPx = with(density) { navInset.toPx() }
+        val aboveNavHeightDp = with(density) {
+            (sheetHeightPx - navInsetPx).coerceAtLeast(0f).toDp()
+        }
+        val fixedHeaderHeightDp = aboveNavHeightDp.coerceAtMost(SHEET_MIDDLE_CONTENT_HEIGHT)
+        val showScrollContent = sheetHeightPx > middlePx + 0.5f
 
         // Full-bleed map behind the bottom sheet
         MapPickerWebView(
@@ -468,7 +475,6 @@ fun LocationScreen(
                 .height(sheetHeightDp),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 18.dp,
             border = BorderStroke(
                 0.75.dp,
                 if (isDark) Color.White.copy(alpha = 0.10f)
@@ -479,8 +485,13 @@ fun LocationScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .padding(bottom = navInset)
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(fixedHeaderHeightDp)
+                        .clipToBounds()
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -701,15 +712,17 @@ fun LocationScreen(
                 }
 
                 Spacer(Modifier.height(6.dp))
+                }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(sheetScrollState)
-                        .padding(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
+                if (showScrollContent) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(sheetScrollState)
+                            .padding(bottom = navInset + 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                     if (searchResults.isNotEmpty()) {
                         GlassCard(
                             modifier = Modifier
@@ -984,6 +997,7 @@ fun LocationScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
