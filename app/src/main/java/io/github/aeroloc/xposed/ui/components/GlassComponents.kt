@@ -510,7 +510,7 @@ fun MapPickerWebView(
 private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): String {
     val tileUrl = when (tileProvider) {
         TileProvider.OSM_STANDARD -> "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        TileProvider.AMAP_STANDARD -> "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}"
+        TileProvider.AMAP_STANDARD -> "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scl=2&style=8&x={x}&y={y}&z={z}"
         TileProvider.TENCENT_STANDARD -> "https://rt{s}.map.gtimg.com/tile?z={z}&x={x}&y={y}&type=vector&styleid=1"
     }
     val subdomains = when (tileProvider) {
@@ -599,8 +599,7 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
 
     var tileLayer = L.tileLayer('$tileUrl', {
       subdomains: $subdomains,
-      maxZoom: ${if (tileProvider == TileProvider.TENCENT_STANDARD) 18 else 19},
-      detectRetina: true,
+      maxZoom: 19,
       zIndex: 2,
       attribution: '$attribution'${if (isTms) ",\n      tms: true" else ""}
     }).addTo(map);

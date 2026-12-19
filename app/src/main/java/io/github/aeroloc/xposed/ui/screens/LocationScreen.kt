@@ -117,9 +117,10 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 
-private val SHEET_COLLAPSED_HEIGHT = 88.dp
+private val SHEET_COLLAPSED_CONTENT_HEIGHT = 88.dp
+private val SHEET_MIDDLE_CONTENT_HEIGHT = 222.dp
 private val SHEET_MIN_MAP_VISIBLE = 150.dp
-private const val SHEET_SNAP_VELOCITY_PX_PER_SEC = 850f
+private const val SHEET_SNAP_VELOCITY_PX_PER_SEC = 650f
 
 private fun hasLocationPermission(context: Context): Boolean {
     return ContextCompat.checkSelfPermission(
@@ -370,21 +371,23 @@ fun LocationScreen(
     } else null
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = contentPadding.calculateBottomPadding())
+        modifier = Modifier.fillMaxSize()
     ) {
         val density = LocalDensity.current
         val mapTopInset = contentPadding.calculateTopPadding()
+        val navInset = contentPadding.calculateBottomPadding()
+        val collapsedHeight = navInset + SHEET_COLLAPSED_CONTENT_HEIGHT
+        val middleHeight = navInset + SHEET_MIDDLE_CONTENT_HEIGHT
         val expandedHeight = (maxHeight - SHEET_MIN_MAP_VISIBLE)
-            .coerceAtLeast(SHEET_COLLAPSED_HEIGHT + 160.dp)
-        val collapsedHeight = SHEET_COLLAPSED_HEIGHT.coerceAtMost(expandedHeight)
+            .coerceAtLeast(middleHeight + 120.dp)
         val collapsedPx = with(density) { collapsedHeight.toPx() }
+        val middlePx = with(density) { middleHeight.coerceAtMost(expandedHeight).toPx() }
         val expandedPx = with(density) { expandedHeight.toPx() }
+        val snapPoints = listOf(collapsedPx, middlePx, expandedPx)
 
         var sheetHeightPx by remember { mutableFloatStateOf(collapsedPx) }
         var snapJob by remember { mutableStateOf<Job?>(null) }
-        LaunchedEffect(collapsedPx, expandedPx) {
+        LaunchedEffect(collapsedPx, middlePx, expandedPx) {
             sheetHeightPx = sheetHeightPx.coerceIn(collapsedPx, expandedPx)
         }
 
@@ -476,6 +479,7 @@ fun LocationScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .padding(bottom = navInset)
             ) {
                 Box(
                     modifier = Modifier
@@ -485,11 +489,15 @@ fun LocationScreen(
                             state = sheetDragState,
                             orientation = Orientation.Vertical,
                             onDragStopped = { velocity ->
+                                val current = sheetHeightPx
                                 val target = when {
-                                    velocity > SHEET_SNAP_VELOCITY_PX_PER_SEC -> collapsedPx
-                                    velocity < -SHEET_SNAP_VELOCITY_PX_PER_SEC -> expandedPx
-                                    sheetHeightPx < (collapsedPx + expandedPx) / 2f -> collapsedPx
-                                    else -> expandedPx
+                                    velocity > SHEET_SNAP_VELOCITY_PX_PER_SEC -> {
+                                        snapPoints.lastOrNull { it < current - 2f } ?: snapPoints.first()
+                                    }
+                                    velocity < -SHEET_SNAP_VELOCITY_PX_PER_SEC -> {
+                                        snapPoints.firstOrNull { it > current + 2f } ?: snapPoints.last()
+                                    }
+                                    else -> snapPoints.minByOrNull { abs(it - current) } ?: collapsedPx
                                 }
                                 animateSheetTo(target)
                             }
@@ -615,6 +623,7 @@ fun LocationScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(76.dp)
                         .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -659,7 +668,8 @@ fun LocationScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .height(48.dp)
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1067,11 +1077,11 @@ private fun QuickActionItem(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = !loading, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
-            modifier = Modifier.size(50.dp),
+            modifier = Modifier.size(48.dp),
             shape = CircleShape,
             color = if (active) accent else accent.copy(alpha = 0.14f),
             contentColor = if (active) Color.White else accent
@@ -1092,7 +1102,7 @@ private fun QuickActionItem(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
