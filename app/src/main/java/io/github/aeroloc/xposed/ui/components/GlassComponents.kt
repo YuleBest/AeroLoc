@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +55,7 @@ import io.github.aeroloc.xposed.model.RouteWaypoint
 import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private const val APP_ASSETS_HOST = "appassets.androidplatform.net"
 private const val APP_ASSETS_BASE_URL = "https://$APP_ASSETS_HOST/assets/"
@@ -158,10 +158,10 @@ fun StatusPill(
 class MapJsBridge(
     private val onTapWgs84: (Double, Double) -> Unit,
     private val onTileStatusChanged: (Boolean) -> Unit = {},
-    private val bottomInsetProvider: () -> Int = { 0 }
+    private val bottomInsetCssPxProvider: () -> Int = { 0 }
 ) {
     @JavascriptInterface
-    fun getBottomInsetPx(): Int = bottomInsetProvider()
+    fun getBottomInsetCssPx(): Int = bottomInsetCssPxProvider()
 
     @JavascriptInterface
     fun onMapTap(lat: Double, lng: Double, isGcj02: Boolean) {
@@ -260,8 +260,9 @@ fun MapPickerWebView(
     val latestMapPoint by rememberUpdatedState(mapPoint)
     val latestWaypoints by rememberUpdatedState(waypoints)
     val latestEffectiveTile by rememberUpdatedState(effectiveTile)
-    val bottomInsetPx = with(LocalDensity.current) { bottomInset.roundToPx() }
-    val latestBottomInsetPx by rememberUpdatedState(bottomInsetPx)
+    // WebView CSS px map 1:1 to Android dp with the viewport meta initial-scale=1.0
+    val bottomInsetCssPx = bottomInset.value.roundToInt()
+    val latestBottomInsetCssPx by rememberUpdatedState(bottomInsetCssPx)
 
     val htmlContent = remember(effectiveTile, isDark) {
         buildLeafletHtml(effectiveTile, isDark)
@@ -296,7 +297,7 @@ fun MapPickerWebView(
     }
 
     // Notify Leaflet of the covered bottom area so the marker stays centered in the visible map region
-    LaunchedEffect(bottomInsetPx, webViewRef) {
+    LaunchedEffect(bottomInsetCssPx, webViewRef) {
         val wv = webViewRef ?: return@LaunchedEffect
         wv.evaluateJavascript("if(window.refreshBottomInset){window.refreshBottomInset();}", null)
     }
@@ -370,7 +371,7 @@ fun MapPickerWebView(
                             onTileStatusChanged = { hasError ->
                                 post { tileError = hasError }
                             },
-                            bottomInsetProvider = { latestBottomInsetPx }
+                            bottomInsetCssPxProvider = { latestBottomInsetCssPx }
                         ),
                         "AeroLocBridge"
                     )
@@ -636,23 +637,23 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
     var hasCentered = false;
     var lastTarget = null;
     var centeredTarget = null;
-    var bottomInsetPx = 0;
+    var bottomInsetCss = 0;
 
-    function getBottomInsetPx() {
+    function getBottomInsetCssPx() {
       try {
-        if (window.AeroLocBridge && window.AeroLocBridge.getBottomInsetPx) {
-          return Number(window.AeroLocBridge.getBottomInsetPx()) || 0;
+        if (window.AeroLocBridge && window.AeroLocBridge.getBottomInsetCssPx) {
+          return Number(window.AeroLocBridge.getBottomInsetCssPx()) || 0;
         }
       } catch (e) {}
       return 0;
     }
 
-    bottomInsetPx = getBottomInsetPx();
+    bottomInsetCss = getBottomInsetCssPx();
 
     function centerOnPoint(lat, lng) {
       var zoom = map.getZoom();
       var targetPoint = map.project(L.latLng(lat, lng), zoom);
-      var centerPoint = targetPoint.add([0, bottomInsetPx / 2]);
+      var centerPoint = targetPoint.add([0, bottomInsetCss / 2]);
       var centerLatLng = map.unproject(centerPoint, zoom);
       map.setView(centerLatLng, zoom, { animate: false });
       centeredTarget = [lat, lng];
@@ -660,7 +661,7 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
     }
 
     window.refreshBottomInset = function() {
-      bottomInsetPx = getBottomInsetPx();
+      bottomInsetCss = getBottomInsetCssPx();
       if (lastTarget) {
         centerOnPoint(lastTarget[0], lastTarget[1]);
       }
