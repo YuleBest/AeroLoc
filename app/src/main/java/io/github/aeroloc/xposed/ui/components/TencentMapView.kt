@@ -28,7 +28,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
 import com.tencent.tencentmap.mapsdk.maps.MapView
 import com.tencent.tencentmap.mapsdk.maps.TencentMap
-import com.tencent.tencentmap.mapsdk.maps.TencentMapInitializer
 import com.tencent.tencentmap.mapsdk.maps.TencentMapOptions
 import com.tencent.tencentmap.mapsdk.maps.model.BitmapDescriptorFactory
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng as TencentLatLng
@@ -150,7 +149,6 @@ fun TencentMapView(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                TencentMapInitializer.setAgreePrivacy(ctx.applicationContext, true)
                 val options = TencentMapOptions()
                     .setMapKey(latestMapKey)
                     .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
