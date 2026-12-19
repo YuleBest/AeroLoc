@@ -151,6 +151,7 @@ fun TencentMapView(
             factory = { ctx ->
                 val options = TencentMapOptions()
                     .setMapKey(latestMapKey)
+                    .setForceHttps(true)
                     .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
                         override fun onAuthFail(code: Int, message: String?) {
                             mainHandler.post {
