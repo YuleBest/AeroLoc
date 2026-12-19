@@ -111,7 +111,6 @@ fun TencentMapView(
                     Lifecycle.Event.ON_RESUME -> mv.onResume()
                     Lifecycle.Event.ON_PAUSE -> mv.onPause()
                     Lifecycle.Event.ON_STOP -> mv.onStop()
-                    Lifecycle.Event.ON_RESTART -> mv.onRestart()
                     else -> Unit
                 }
             }
