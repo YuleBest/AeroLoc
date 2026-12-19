@@ -1,5 +1,6 @@
 package io.github.aeroloc.xposed.ui.components
 
+import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -26,9 +27,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tencent.tencentmap.mapsdk.maps.CameraUpdateFactory
-import com.tencent.tencentmap.mapsdk.maps.MapView
 import com.tencent.tencentmap.mapsdk.maps.TencentMap
 import com.tencent.tencentmap.mapsdk.maps.TencentMapOptions
+import com.tencent.tencentmap.mapsdk.maps.TextureMapView
 import com.tencent.tencentmap.mapsdk.maps.model.BitmapDescriptorFactory
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng as TencentLatLng
 import com.tencent.tencentmap.mapsdk.maps.model.Marker
@@ -43,7 +44,6 @@ private class TencentMapHolder {
     var marker: Marker? = null
     var lastCenteredWgs: LatLng? = null
     var lastDark: Boolean? = null
-    var lastMapKey: String? = null
 }
 
 private fun centerProportion(mapHeightPx: Int, bottomInsetPx: Int): Float {
@@ -89,41 +89,59 @@ fun TencentMapView(
     val latestLatWgs by rememberUpdatedState(latitudeWgs84)
     val latestLngWgs by rememberUpdatedState(longitudeWgs84)
     val latestIsDark by rememberUpdatedState(isDark)
-    val latestMapKey by rememberUpdatedState(mapKey)
 
     val holder = remember { TencentMapHolder() }
-    var mapViewInstance by remember { mutableStateOf<MapView?>(null) }
     var authError by remember { mutableStateOf<String?>(null) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
-    // Manage MapView lifecycle together with the host Activity lifecycle
-    DisposableEffect(lifecycleOwner, mapViewInstance) {
-        val mv = mapViewInstance
-        if (mv == null) {
-            return@DisposableEffect onDispose { }
+    // TextureMapView renders into the normal Compose view hierarchy (unlike GLSurfaceView/MapView),
+    // avoiding black/blank surfaces when embedded under Compose overlays.
+    val mapView = remember(mapKey) {
+        val options = TencentMapOptions()
+            .setMapKey(mapKey)
+            .setForceHttps(true)
+            .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
+                override fun onAuthFail(code: Int, message: String?) {
+                    mainHandler.post {
+                        authError = "地图鉴权失败($code): ${message ?: "请检查腾讯地图 SDK Key"}"
+                    }
+                }
+
+                override fun onAuthSuccess() {
+                    mainHandler.post { authError = null }
+                }
+            })
+        TextureMapView(context, options).apply {
+            setBackgroundColor(
+                if (isDark) AndroidColor.parseColor("#161618")
+                else AndroidColor.parseColor("#F8F9FB")
+            )
         }
+    }
+
+    DisposableEffect(lifecycleOwner, mapView) {
         val lifecycle = lifecycleOwner.lifecycle
         val observer = LifecycleEventObserver { _, event ->
             runCatching {
                 when (event) {
-                    Lifecycle.Event.ON_START -> mv.onStart()
-                    Lifecycle.Event.ON_RESUME -> mv.onResume()
-                    Lifecycle.Event.ON_PAUSE -> mv.onPause()
-                    Lifecycle.Event.ON_STOP -> mv.onStop()
+                    Lifecycle.Event.ON_START -> mapView.onStart()
+                    Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                    Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                    Lifecycle.Event.ON_STOP -> mapView.onStop()
                     else -> Unit
                 }
             }
         }
         lifecycle.addObserver(observer)
         runCatching {
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mv.onStart()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mv.onResume()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
         }
         onDispose {
             lifecycle.removeObserver(observer)
-            runCatching { mv.onPause() }
-            runCatching { mv.onStop() }
-            runCatching { mv.onDestroy() }
+            runCatching { mapView.onPause() }
+            runCatching { mapView.onStop() }
+            runCatching { mapView.onDestroy() }
             zoomController?.attachNative(null, null)
             holder.map = null
             holder.marker = null
@@ -131,14 +149,13 @@ fun TencentMapView(
     }
 
     // Update map center anchor whenever the bottom sheet height changes
-    DisposableEffect(bottomInsetPx, mapViewInstance) {
-        val mv = mapViewInstance
+    DisposableEffect(bottomInsetPx, mapView) {
         val map = holder.map
-        if (mv != null && map != null && mv.height > 0) {
+        if (map != null && mapView.height > 0) {
             runCatching {
                 map.setCameraCenterProportion(
                     0.5f,
-                    centerProportion(mv.height, bottomInsetPx)
+                    centerProportion(mapView.height, bottomInsetPx)
                 )
             }
         }
@@ -148,25 +165,9 @@ fun TencentMapView(
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                val options = TencentMapOptions()
-                    .setMapKey(latestMapKey)
-                    .setForceHttps(true)
-                    .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
-                        override fun onAuthFail(code: Int, message: String?) {
-                            mainHandler.post {
-                                authError = "地图鉴权失败($code): ${message ?: "请检查腾讯地图 SDK Key"}"
-                            }
-                        }
-
-                        override fun onAuthSuccess() {
-                            mainHandler.post { authError = null }
-                        }
-                    })
-                val mv = MapView(ctx, options)
-                val map = mv.map
+            factory = {
+                val map = mapView.map
                 holder.map = map
-                holder.lastMapKey = latestMapKey
                 holder.lastDark = latestIsDark
 
                 map.uiSettings.apply {
@@ -194,7 +195,7 @@ fun TencentMapView(
                 map.moveCamera(CameraUpdateFactory.newLatLngZoom(initialLatLng, 13f))
                 map.setCameraCenterProportion(
                     0.5f,
-                    centerProportion(mv.height, latestBottomInsetPx)
+                    centerProportion(mapView.height, latestBottomInsetPx)
                 )
 
                 map.setOnMapClickListener { latLng ->
@@ -209,8 +210,8 @@ fun TencentMapView(
                     onZoomOut = { map.animateCamera(CameraUpdateFactory.zoomOut()) }
                 )
 
-                mv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                    val h = mv.height
+                mapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    val h = mapView.height
                     if (h > 0) {
                         runCatching {
                             map.setCameraCenterProportion(
@@ -221,10 +222,9 @@ fun TencentMapView(
                     }
                 }
 
-                mapViewInstance = mv
-                mv
+                mapView
             },
-            update = { mv ->
+            update = {
                 val map = holder.map ?: return@AndroidView
                 val wgsLat = latestLatWgs
                 val wgsLng = latestLngWgs
@@ -259,7 +259,7 @@ fun TencentMapView(
                     holder.lastCenteredWgs = LatLng(wgsLat, wgsLng)
                 }
 
-                val h = mv.height
+                val h = mapView.height
                 if (h > 0) {
                     runCatching {
                         map.setCameraCenterProportion(
