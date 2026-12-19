@@ -40,6 +40,7 @@ object ConfigKeys {
     const val KEY_DEFAULT_SEARCH_PROVIDER = "default_search_provider"
     const val KEY_AMAP_API_KEY = "amap_api_key"
     const val KEY_TENCENT_API_KEY = "tencent_api_key"
+    const val KEY_TENCENT_MAP_SDK_KEY = "tencent_map_sdk_key"
 
     // Default location: Beijing (39.9042, 116.4074) as a neutral recognizable WGS-84 point
     const val DEFAULT_LAT = 39.904200

@@ -12,6 +12,8 @@ coui = "17.0.1"
 webkit = "1.13.0"
 junit = "4.13.2"
 orgJson = "20240303"
+tencentMapSdk = "6.17.0.261204.4448ae85.249141535"
+tencentFoundation = "0.9.2.2a384ec"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -36,6 +38,8 @@ coui-material3 = { module = "io.github.itoseo:coui-material3", version.ref = "co
 coui-icons = { module = "io.github.itoseo:coui-icons", version.ref = "coui" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+tencent-map-vector-sdk = { module = "com.tencent.map:tencent-map-vector-sdk", version.ref = "tencentMapSdk" }
+tencent-foundation = { module = "com.tencent.openmap:foundation", version.ref = "tencentFoundation" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

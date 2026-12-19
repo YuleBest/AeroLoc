@@ -110,6 +110,7 @@ import io.github.aeroloc.xposed.ui.components.MapPickerWebView
 import io.github.aeroloc.xposed.ui.components.MapZoomController
 import io.github.aeroloc.xposed.ui.components.SelectionDropdown
 import io.github.aeroloc.xposed.ui.components.StatusPill
+import io.github.aeroloc.xposed.ui.components.TencentMapView
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
@@ -157,6 +158,7 @@ fun LocationScreen(
     val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
     val amapApiKey by AeroLocRepository.amapApiKey.collectAsState()
     val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsState()
+    val tencentMapSdkKey by AeroLocRepository.tencentMapSdkKey.collectAsState()
     val favorites by AeroLocRepository.favorites.collectAsState()
     val joystickRunning by JoystickOverlayService.isRunning.collectAsState()
     val joystickError by JoystickOverlayService.serviceError.collectAsState()
@@ -427,20 +429,35 @@ fun LocationScreen(
         val showScrollContent = sheetHeightPx > middlePx + 0.5f
 
         // Full-bleed map behind the bottom sheet
-        MapPickerWebView(
-            latitudeWgs84 = config.latitude,
-            longitudeWgs84 = config.longitude,
-            tileProvider = tileProvider,
-            isDark = isDark,
-            onMapTapWgs84 = { wgsLat, wgsLng ->
-                AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
-            },
-            onCycleTileProvider = cycleTileProvider,
-            zoomController = mapZoomController,
-            overlayTopPadding = mapTopInset,
-            bottomInset = sheetHeightDp,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (tileProvider == TileProvider.TENCENT_STANDARD) {
+            TencentMapView(
+                latitudeWgs84 = config.latitude,
+                longitudeWgs84 = config.longitude,
+                isDark = isDark,
+                mapKey = tencentMapSdkKey,
+                bottomInset = sheetHeightDp,
+                onMapTapWgs84 = { wgsLat, wgsLng ->
+                    AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
+                },
+                zoomController = mapZoomController,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            MapPickerWebView(
+                latitudeWgs84 = config.latitude,
+                longitudeWgs84 = config.longitude,
+                tileProvider = tileProvider,
+                isDark = isDark,
+                onMapTapWgs84 = { wgsLat, wgsLng ->
+                    AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
+                },
+                onCycleTileProvider = cycleTileProvider,
+                zoomController = mapZoomController,
+                overlayTopPadding = mapTopInset,
+                bottomInset = sheetHeightDp,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         // Floating map controls (zoom / real location)
         Column(

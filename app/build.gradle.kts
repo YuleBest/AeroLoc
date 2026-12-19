@@ -100,6 +100,9 @@ dependencies {
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)
 
+    implementation(libs.tencent.map.vector.sdk)
+    implementation(libs.tencent.foundation)
+
     implementation(libs.coui)
     implementation(libs.coui.material3)
     implementation(libs.coui.icons)

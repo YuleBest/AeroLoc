@@ -61,9 +61,11 @@ fun EngineScreen(
     val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
     val amapApiKey by AeroLocRepository.amapApiKey.collectAsState()
     val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsState()
+    val tencentMapSdkKey by AeroLocRepository.tencentMapSdkKey.collectAsState()
 
     var amapKeyDraft by remember { mutableStateOf(amapApiKey) }
     var tencentKeyDraft by remember { mutableStateOf(tencentApiKey) }
+    var tencentSdkKeyDraft by remember { mutableStateOf(tencentMapSdkKey) }
 
     Column(
         modifier = Modifier
@@ -335,8 +337,8 @@ fun EngineScreen(
 
         // 4. Search Provider & Custom API Keys
         CouiGroup(
-            title = "搜索与自定义 Key",
-            footer = "Key 仅保存在本机，用于高德 / 腾讯地点搜索；未填 Key 时回退到默认搜索源。",
+            title = "搜索、地图 SDK 与自定义 Key",
+            footer = "Key 仅保存在本机。腾讯地图底图使用 Android 地图 SDK Key（需绑定包名与签名 SHA1），搜索使用 WebService Key。",
             colors = pageColors
         ) {
             Column(
@@ -391,8 +393,28 @@ fun EngineScreen(
                         tencentKeyDraft = value
                         AeroLocRepository.setTencentApiKey(value)
                     },
-                    title = "腾讯地图 Key",
+                    title = "腾讯地图搜索 Key",
                     placeholder = "腾讯位置服务 WebService Key",
+                    minLines = 1,
+                    maxLines = 1,
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
+                )
+            }
+            CouiDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                UnderlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = tencentSdkKeyDraft,
+                    onValueChange = { value ->
+                        tencentSdkKeyDraft = value
+                        AeroLocRepository.setTencentMapSdkKey(value)
+                    },
+                    title = "腾讯地图 SDK Key",
+                    placeholder = "Android 地图 SDK Key（绑定包名与 SHA1）",
                     minLines = 1,
                     maxLines = 1,
                     contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)

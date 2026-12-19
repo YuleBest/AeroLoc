@@ -204,17 +204,24 @@ private fun formatWaypointsJs(waypoints: List<RouteWaypoint>, usesGcj02: Boolean
 
 class MapZoomController {
     private var webView: WebView? = null
+    private var nativeZoomIn: (() -> Unit)? = null
+    private var nativeZoomOut: (() -> Unit)? = null
 
     internal fun attach(view: WebView?) {
         webView = view
     }
 
+    internal fun attachNative(onZoomIn: (() -> Unit)?, onZoomOut: (() -> Unit)?) {
+        nativeZoomIn = onZoomIn
+        nativeZoomOut = onZoomOut
+    }
+
     fun zoomIn() {
-        webView?.evaluateJavascript("if(window.zoomIn){window.zoomIn();}", null)
+        nativeZoomIn?.invoke() ?: webView?.evaluateJavascript("if(window.zoomIn){window.zoomIn();}", null)
     }
 
     fun zoomOut() {
-        webView?.evaluateJavascript("if(window.zoomOut){window.zoomOut();}", null)
+        nativeZoomOut?.invoke() ?: webView?.evaluateJavascript("if(window.zoomOut){window.zoomOut();}", null)
     }
 }
 
