@@ -2,7 +2,7 @@
 
 <p align="center">
 <b>基于 libxposed API 102 的系统级虚拟定位模块</b><br/>
-零注入目标应用 · 不修改SELinux · COUI 原生界面
+零注入目标应用 · 不修改SELinux · Miuix 原生界面
 </p>
 
 <p align="center">
@@ -10,7 +10,7 @@
 <img src="https://img.shields.io/badge/libxposed-API%20102-007AFF" alt="libxposed API 102"/>
 <img src="https://img.shields.io/badge/SELinux-Enforcing-007AFF" alt="SELinux Enforcing"/>
 <img src="https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin"/>
-<img src="https://img.shields.io/badge/UI-COUI--Kit%2017-007AFF" alt="COUI-Kit"/>
+<img src="https://img.shields.io/badge/UI-Miuix%200.9.4-3482FF" alt="Miuix"/>
 </p>
 
 **AeroLoc** 是一款专为现代 **libxposed API 102** 打造的 Android 框架层虚拟定位模块。与传统直接向目标 App 注入代码的方案不同，AeroLoc 仅在 `system_server` 与 `com.android.phone` 中完成定位拦截与反纠偏，**不向任何第三方目标应用注入代码**，在不宽容SEliunx的同时，支持按应用分流、独立坐标覆盖、悬浮摇杆、轨迹模拟并支持热重载。最重要的是承诺免费，无任何付费选项😋😋
@@ -151,7 +151,7 @@ keyPassword=your-key-password
 
 * [libxposed/api](https://github.com/libxposed/api) & [libxposed/service](https://github.com/libxposed/service) — 现代 Xposed API 102 与热重载基础设施
 
-* [COUI-Kit](https://github.com/ItosEO/COUI-Kit) — 原生 ColorOS 风格 Compose 组件库
+* [Miuix](https://github.com/compose-miuix-ui/miuix) — HyperOS 风格 Compose 组件库
 
 * [Leaflet](https://leafletjs.com/) / OpenStreetMap / 高德地图瓦片 / 腾讯地图瓦片 / Nominatim / 高德与腾讯 WebService 搜索
 

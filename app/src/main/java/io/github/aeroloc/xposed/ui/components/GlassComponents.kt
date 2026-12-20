@@ -64,9 +64,7 @@ private const val APP_ASSETS_HOST = "appassets.androidplatform.net"
 private const val APP_ASSETS_BASE_URL = "https://$APP_ASSETS_HOST/assets/"
 
 /**
- * Clean opaque Mineral Ceramic (Light) / Obsidian (Dark) canvas.
- * Ensures COUI Scaffold's TopAppBar progressive blur and NavigationBar floating capsule
- * sample a crisp, artifact-free opaque background.
+ * Miuix surface canvas shared by every AeroLoc page.
  */
 @Composable
 fun AtmosphericBackground(

@@ -379,7 +379,7 @@ class JoystickOverlayService : Service() {
         expandedContainer.addView(padView)
         expandedContainer.addView(controlsRow)
 
-        // Collapsed Frosted Obsidian pill with COUI Blue accent rim
+        // Collapsed frosted pill with blue accent rim
         val pillBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(999f).toFloat()
@@ -586,7 +586,7 @@ class JoystickOverlayService : Service() {
     }
 
     /**
-     * Custom 360-degree Frosted Obsidian & COUI Blue circular thumbstick view.
+     * Custom 360-degree frosted circular thumbstick view.
      */
     private class JoystickPadView(
         context: Context,
