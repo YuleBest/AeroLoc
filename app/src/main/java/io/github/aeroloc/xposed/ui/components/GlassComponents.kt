@@ -205,14 +205,24 @@ class MapZoomController {
     private var webView: WebView? = null
     private var nativeZoomIn: (() -> Unit)? = null
     private var nativeZoomOut: (() -> Unit)? = null
+    private var animateToWgs84: ((Double, Double) -> Unit)? = null
 
     internal fun attach(view: WebView?) {
         webView = view
     }
 
-    internal fun attachNative(onZoomIn: (() -> Unit)?, onZoomOut: (() -> Unit)?) {
+    internal fun attachNative(
+        onZoomIn: (() -> Unit)?,
+        onZoomOut: (() -> Unit)?,
+        onAnimateToWgs84: ((Double, Double) -> Unit)? = null
+    ) {
         nativeZoomIn = onZoomIn
         nativeZoomOut = onZoomOut
+        animateToWgs84 = onAnimateToWgs84
+    }
+
+    internal fun attachAnimateToWgs84(action: ((Double, Double) -> Unit)?) {
+        animateToWgs84 = action
     }
 
     fun zoomIn() {
@@ -221,6 +231,10 @@ class MapZoomController {
 
     fun zoomOut() {
         nativeZoomOut?.invoke() ?: webView?.evaluateJavascript("if(window.zoomOut){window.zoomOut();}", null)
+    }
+
+    fun animateTo(latitudeWgs84: Double, longitudeWgs84: Double) {
+        animateToWgs84?.invoke(latitudeWgs84, longitudeWgs84)
     }
 }
 
@@ -276,6 +290,7 @@ fun MapPickerWebView(
     DisposableEffect(Unit) {
         onDispose {
             zoomController?.attach(null)
+            zoomController?.attachAnimateToWgs84(null)
             webViewRef?.let { wv ->
                 runCatching {
                     wv.removeJavascriptInterface("AeroLocBridge")
@@ -423,6 +438,20 @@ fun MapPickerWebView(
                     loadDataWithBaseURL(APP_ASSETS_BASE_URL, htmlContent, "text/html", "UTF-8", null)
                     webViewRef = this
                     zoomController?.attach(this)
+                    zoomController?.attachAnimateToWgs84 { latWgs, lngWgs ->
+                        val pt = if (latestEffectiveTile.usesGcj02) {
+                            CoordTransform.wgs84ToGcj02(latWgs, lngWgs)
+                        } else {
+                            LatLng(latWgs, lngWgs)
+                        }
+                        val js = String.format(
+                            Locale.US,
+                            "if(window.animateTo){window.animateTo(%.6f, %.6f);}",
+                            pt.lat,
+                            pt.lng
+                        )
+                        evaluateJavascript(js, null)
+                    }
                 }
             },
             update = { wv ->
@@ -714,6 +743,19 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
       if (!hasCentered || !centeredTarget || map.distance(centeredTarget, [lat, lng]) > 1500) {
         centerOnPoint(lat, lng);
       }
+    };
+
+    window.animateTo = function(lat, lng) {
+      if (!isFinite(lat) || !isFinite(lng)) return;
+      lastTarget = [lat, lng];
+      marker.setLatLng([lat, lng]);
+      var zoom = map.getZoom();
+      var targetPoint = map.project(L.latLng(lat, lng), zoom);
+      var centerPoint = targetPoint.add([0, bottomInsetCss / 2]);
+      var centerLatLng = map.unproject(centerPoint, zoom);
+      centeredTarget = [lat, lng];
+      hasCentered = true;
+      map.panTo(centerLatLng, { animate: true, duration: 0.45 });
     };
 
     window.zoomIn = function() {

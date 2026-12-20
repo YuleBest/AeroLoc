@@ -269,7 +269,14 @@ fun TencentMapView(
 
                 zoomController?.attachNative(
                     onZoomIn = { map.animateCamera(CameraUpdateFactory.zoomIn()) },
-                    onZoomOut = { map.animateCamera(CameraUpdateFactory.zoomOut()) }
+                    onZoomOut = { map.animateCamera(CameraUpdateFactory.zoomOut()) },
+                    onAnimateToWgs84 = { latWgs, lngWgs ->
+                        val gcj = CoordTransform.wgs84ToGcj02(latWgs, lngWgs)
+                        holder.lastCenteredWgs = LatLng(latWgs, lngWgs)
+                        map.animateCamera(
+                            CameraUpdateFactory.newLatLng(TencentLatLng(gcj.lat, gcj.lng))
+                        )
+                    }
                 )
 
                 mapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->

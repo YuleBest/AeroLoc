@@ -311,6 +311,7 @@ fun RouteScreen(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
+                Spacer(Modifier.height(8.dp))
                 Slider(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -412,6 +413,7 @@ fun RouteScreen(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
+                Spacer(Modifier.height(8.dp))
                 Slider(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -437,6 +439,7 @@ fun RouteScreen(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
+                Spacer(Modifier.height(8.dp))
                 Slider(
                     modifier = Modifier
                         .fillMaxWidth()

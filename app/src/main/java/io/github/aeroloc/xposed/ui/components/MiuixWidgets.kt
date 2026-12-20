@@ -1,6 +1,7 @@
 package io.github.aeroloc.xposed.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,10 +75,20 @@ fun AeroListItem(
     titleColor: Color = MiuixTheme.colorScheme.onSurface,
     summaryColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
     val titleColors = BasicComponentDefaults.titleColor(color = titleColor)
     val summaryColors = BasicComponentDefaults.summaryColor(color = summaryColor)
+    val effectiveModifier = if (onLongClick != null) {
+        modifier.combinedClickable(
+            onClick = { onClick?.invoke() },
+            onLongClick = onLongClick
+        )
+    } else {
+        modifier
+    }
+    val effectiveOnClick = if (onLongClick != null) null else onClick
     if (summaryContent == null) {
         BasicComponent(
             title = title,
@@ -85,14 +96,14 @@ fun AeroListItem(
             summary = summary,
             summaryColor = summaryColors,
             endActions = trailing,
-            modifier = modifier,
-            onClick = onClick
+            modifier = effectiveModifier,
+            onClick = effectiveOnClick
         )
     } else {
         BasicComponent(
             endActions = trailing,
-            modifier = modifier,
-            onClick = onClick
+            modifier = effectiveModifier,
+            onClick = effectiveOnClick
         ) {
             Text(
                 text = title,

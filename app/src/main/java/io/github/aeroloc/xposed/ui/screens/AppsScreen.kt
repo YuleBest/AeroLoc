@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +47,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -79,6 +80,8 @@ fun AppsScreen(
     var reloadTrigger by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by rememberSaveable { mutableStateOf(false) }
+    var isRefreshing by rememberSaveable { mutableStateOf(false) }
+    val pullToRefreshState = rememberPullToRefreshState()
 
     // Persistent per-app coordinate override Dialog state
     var overrideDialogVisible by rememberSaveable { mutableStateOf(false) }
@@ -125,6 +128,10 @@ fun AppsScreen(
                         .thenBy { it.appName.lowercase(Locale.getDefault()) }
                 )
         }
+        if (isRefreshing) {
+            isRefreshing = false
+            onShowMessage("已刷新已安装应用列表")
+        }
     }
 
     val filteredApps = remember(installedApps, searchQuery, showSystemApps, config.targetPackages) {
@@ -142,16 +149,27 @@ fun AppsScreen(
             )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 20.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(0.dp)
+    val listContentPadding = PaddingValues(
+        top = contentPadding.calculateTopPadding() + 8.dp,
+        bottom = contentPadding.calculateBottomPadding() + 20.dp
+    )
+
+    PullToRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            isRefreshing = true
+            reloadTrigger++
+        },
+        modifier = Modifier.fillMaxSize(),
+        pullToRefreshState = pullToRefreshState,
+        contentPadding = listContentPadding,
+        topAppBarScrollBehavior = scrollBehavior
     ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = listContentPadding,
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
         // 1. Search, Refresh & System App Toggle
         item(key = "app_filter") {
             SectionGroup(title = "目标应用分流 (${config.targetPackages.size} 已生效)") {
@@ -169,8 +187,8 @@ fun AppsScreen(
                     )
                     IconButton(
                         onClick = {
+                            isRefreshing = true
                             reloadTrigger++
-                            onShowMessage("已刷新已安装应用列表")
                         }
                     ) {
                         Icon(
@@ -295,6 +313,7 @@ fun AppsScreen(
                     )
                 }
             }
+        }
         }
     }
 
