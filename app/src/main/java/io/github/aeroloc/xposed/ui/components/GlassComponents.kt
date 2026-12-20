@@ -239,7 +239,6 @@ fun MapPickerWebView(
     waypoints: List<RouteWaypoint> = emptyList(),
     routeMode: Boolean = false,
     onMapTapWgs84: (Double, Double) -> Unit,
-    onCycleTileProvider: (() -> Unit)? = null,
     zoomController: MapZoomController? = null,
     overlayTopPadding: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
@@ -456,11 +455,9 @@ fun MapPickerWebView(
         // Compact offline / tile-unavailable hint pill (auto-hides once tiles load)
         if (tileError && !loadError) {
             Surface(
-                onClick = { onCycleTileProvider?.invoke() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                enabled = onCycleTileProvider != null,
                 shape = CircleShape,
                 color = overlayScrim,
                 contentColor = overlayTextColor,
@@ -478,11 +475,7 @@ fun MapPickerWebView(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (onCycleTileProvider != null) {
-                            "瓦片加载受限 · 点此切换图源"
-                        } else {
-                            "瓦片加载受限 · 可切换图源或手动输入"
-                        },
+                        text = "瓦片加载受限 · 可在引擎页切换图源或手动输入",
                         color = overlayTextColor,
                         style = MiuixTheme.textStyles.footnote2
                     )

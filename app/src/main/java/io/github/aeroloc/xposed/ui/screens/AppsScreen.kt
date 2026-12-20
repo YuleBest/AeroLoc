@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.EditLocationAlt
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,14 +40,15 @@ import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.InstalledAppInfo
 import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
-import io.github.aeroloc.xposed.ui.components.GlassCard
+import io.github.aeroloc.xposed.ui.components.AeroTextField
+import io.github.aeroloc.xposed.ui.components.GroupedCardSegment
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -57,7 +56,11 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -65,6 +68,7 @@ import java.util.Locale
 fun AppsScreen(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
+    scrollBehavior: ScrollBehavior,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -139,7 +143,9 @@ fun AppsScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = PaddingValues(
             top = contentPadding.calculateTopPadding() + 8.dp,
             bottom = contentPadding.calculateBottomPadding() + 20.dp
@@ -148,14 +154,14 @@ fun AppsScreen(
     ) {
         // 1. Search, Refresh & System App Toggle
         item(key = "app_filter") {
-            SectionGroup(title = "目标应用分流 (${config.targetPackages.size} 已生效)", glass = true) {
+            SectionGroup(title = "目标应用分流 (${config.targetPackages.size} 已生效)") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AeroGlassTextField(
+                    AeroTextField(
                         modifier = Modifier.weight(1f),
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -168,14 +174,13 @@ fun AppsScreen(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Refresh,
+                            imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                             contentDescription = "刷新应用列表",
                             modifier = Modifier.size(20.dp),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                         )
                     }
                 }
-                HorizontalDivider()
                 SwitchPreference(
                     title = "显示系统应用",
                     checked = showSystemApps,
@@ -192,12 +197,10 @@ fun AppsScreen(
 
         if (filteredApps.isEmpty()) {
             item(key = "apps_empty") {
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    glass = true,
-                    contentPadding = 0.dp
+                GroupedCardSegment(
+                    isFirst = true,
+                    isLast = true,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
                 ) {
                     AeroListItem(
                         title = "没有匹配的应用",
@@ -209,16 +212,17 @@ fun AppsScreen(
             itemsIndexed(
                 items = filteredApps,
                 key = { _, app -> app.packageName }
-            ) { _, app ->
+            ) { index, app ->
                 val isTargeted = config.targetPackages.contains(app.packageName)
                 val override = config.appOverrides[app.packageName]
 
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 3.dp),
-                    glass = true,
-                    contentPadding = 0.dp
+                GroupedCardSegment(
+                    isFirst = index == 0,
+                    isLast = index == filteredApps.lastIndex,
+                    modifier = Modifier.padding(
+                        top = if (index == 0) 4.dp else 0.dp,
+                        bottom = if (index == filteredApps.lastIndex) 8.dp else 0.dp
+                    )
                 ) {
                     AeroListItem(
                         title = app.appName,
@@ -270,7 +274,7 @@ fun AppsScreen(
                                     }
                                 ) {
                                     Icon(
-                                        Icons.Filled.EditLocationAlt,
+                                        imageVector = MiuixIcons.Symbol.Edit.toImageVector(),
                                         contentDescription = "独立坐标覆盖",
                                         modifier = Modifier.size(20.dp),
                                         tint = if (override != null) {

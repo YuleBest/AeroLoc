@@ -34,16 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Gamepad
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -86,11 +76,9 @@ import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
-import io.github.aeroloc.xposed.ui.components.AeroTextField
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.MapPickerWebView
 import io.github.aeroloc.xposed.ui.components.MapZoomController
-import io.github.aeroloc.xposed.ui.components.SelectionDropdown
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.components.TencentMapView
@@ -100,11 +88,9 @@ import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -120,6 +106,15 @@ import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.AddBookmark
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.GameConsole
+import top.yukonga.miuix.kmp.icon.symbol.Location
+import top.yukonga.miuix.kmp.icon.symbol.Remove1
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.abs
@@ -283,13 +278,6 @@ fun LocationScreen(
                 )
             )
         }
-    }
-
-    val cycleTileProvider: () -> Unit = {
-        val entries = TileProvider.entries
-        val next = entries[(entries.indexOf(tileProvider) + 1) % entries.size]
-        AeroLocRepository.setTileProvider(next)
-        onShowMessage("已切换图源: ${next.label}")
     }
 
     // Display coordinates converted to user's selected CoordSystem
@@ -478,7 +466,6 @@ fun LocationScreen(
                 onMapTapWgs84 = { wgsLat, wgsLng ->
                     AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
                 },
-                onCycleTileProvider = cycleTileProvider,
                 zoomController = mapZoomController,
                 overlayTopPadding = mapTopInset,
                 bottomInset = sheetHeightDp,
@@ -494,19 +481,19 @@ fun LocationScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             MapControlButton(
-                icon = Icons.Filled.Add,
+                icon = MiuixIcons.Symbol.Add.toImageVector(),
                 contentDescription = "放大地图",
                 backdrop = mapBackdrop,
                 onClick = { mapZoomController.zoomIn() }
             )
             MapControlButton(
-                icon = Icons.Filled.Remove,
+                icon = MiuixIcons.Symbol.Remove1.toImageVector(),
                 contentDescription = "缩小地图",
                 backdrop = mapBackdrop,
                 onClick = { mapZoomController.zoomOut() }
             )
             MapControlButton(
-                icon = Icons.Filled.MyLocation,
+                icon = MiuixIcons.Symbol.Location.toImageVector(),
                 contentDescription = "定位真实位置",
                 backdrop = mapBackdrop,
                 loading = locatingReal,
@@ -557,11 +544,12 @@ fun LocationScreen(
                         )
                     }
 
-                    // Search bar row
+                    // Search bar row (part of the draggable sheet header area)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp)
+                            .then(sheetDragModifier)
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -573,30 +561,23 @@ fun LocationScreen(
                             label = "查找地点 (${activeSearchSource.label})"
                         )
                         val canSearch = !searching && searchQuery.isNotBlank()
-                        IconButton(
-                            onClick = performSearch,
-                            enabled = canSearch,
-                            backgroundColor = if (canSearch) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.surfaceContainerHigh
-                            },
-                            minWidth = 48.dp,
-                            minHeight = 48.dp,
-                            cornerRadius = 16.dp
+                        GlassIconButton(
+                            onClick = { if (canSearch) performSearch() },
+                            backdrop = mapBackdrop,
+                            size = 48.dp
                         ) {
                             if (searching) {
                                 InfiniteProgressIndicator(
-                                    color = MiuixTheme.colorScheme.onPrimary,
+                                    color = MiuixTheme.colorScheme.primary,
                                     size = 20.dp
                                 )
                             } else {
                                 Icon(
-                                    imageVector = Icons.Filled.Search,
+                                    imageVector = MiuixIcons.Symbol.Search.toImageVector(),
                                     contentDescription = "搜索",
                                     modifier = Modifier.size(22.dp),
                                     tint = if (canSearch) {
-                                        MiuixTheme.colorScheme.onPrimary
+                                        MiuixTheme.colorScheme.primary
                                     } else {
                                         MiuixTheme.colorScheme.onSurfaceVariantActions
                                     }
@@ -618,16 +599,18 @@ fun LocationScreen(
                     ) {
                         QuickActionItem(
                             label = if (joystickRunning) "关闭摇杆" else "悬浮摇杆",
-                            icon = Icons.Filled.Gamepad,
+                            icon = MiuixIcons.Symbol.GameConsole.toImageVector(),
                             accent = MiuixTheme.colorScheme.primary,
+                            backdrop = mapBackdrop,
                             active = joystickRunning,
                             onClick = toggleJoystick,
                             modifier = Modifier.weight(1f)
                         )
                         QuickActionItem(
                             label = "收藏当前点",
-                            icon = Icons.Filled.BookmarkAdd,
+                            icon = MiuixIcons.Symbol.AddBookmark.toImageVector(),
                             accent = Color(0xFFF59E0B),
+                            backdrop = mapBackdrop,
                             onClick = {
                                 favNameDraft = ""
                                 showFavDialog = true
@@ -636,17 +619,11 @@ fun LocationScreen(
                         )
                         QuickActionItem(
                             label = if (locatingReal) "定位中…" else "真实位置",
-                            icon = Icons.Filled.MyLocation,
+                            icon = MiuixIcons.Symbol.Location.toImageVector(),
                             accent = AtmosphericTokens.statusSuccess(isDark),
+                            backdrop = mapBackdrop,
                             loading = locatingReal,
                             onClick = requestRealLocate,
-                            modifier = Modifier.weight(1f)
-                        )
-                        QuickActionItem(
-                            label = "切换图源",
-                            icon = Icons.Filled.Layers,
-                            accent = Color(0xFF8B5CF6),
-                            onClick = cycleTileProvider,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -728,7 +705,7 @@ fun LocationScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            Icons.Filled.MyLocation,
+                                            imageVector = MiuixIcons.Symbol.Location.toImageVector(),
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
                                             tint = MiuixTheme.colorScheme.primary
@@ -742,7 +719,6 @@ fun LocationScreen(
                                             color = MiuixTheme.colorScheme.onSurface
                                         )
                                     }
-                                    if (idx < minOf(searchResults.size, 4) - 1) HorizontalDivider()
                                 }
                             }
                         }
@@ -777,26 +753,6 @@ fun LocationScreen(
                             )
                         }
 
-                        // Map source selector
-                        GlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                            glass = true,
-                            contentPadding = 10.dp
-                        ) {
-                            SelectionDropdown(
-                                title = "地图图源",
-                                summary = "当前搜索源：${activeSearchSource.label}",
-                                modifier = Modifier.fillMaxWidth(),
-                                options = TileProvider.entries,
-                                selected = tileProvider,
-                                optionLabel = { it.label },
-                                onSelect = { AeroLocRepository.setTileProvider(it) },
-                                backdrop = backdrop
-                            )
-                        }
-
                         // Manual Coordinate Input + WGS-84 / GCJ-02 Toggle (2+1 layout)
                         SectionGroup(
                             title = "手动精确坐标",
@@ -814,7 +770,6 @@ fun LocationScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             )
-                            HorizontalDivider()
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -935,7 +890,7 @@ fun LocationScreen(
                                                 onClick = { AeroLocRepository.removeFavorite(fav.id) }
                                             ) {
                                                 Icon(
-                                                    Icons.Filled.DeleteOutline,
+                                                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                                                     contentDescription = "删除收藏",
                                                     modifier = Modifier.size(20.dp),
                                                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions
@@ -943,7 +898,6 @@ fun LocationScreen(
                                             }
                                         }
                                     )
-                                    if (idx < favorites.lastIndex) HorizontalDivider()
                                 }
                             }
                         }
@@ -1035,37 +989,33 @@ private fun QuickActionItem(
     label: String,
     icon: ImageVector,
     accent: Color,
+    backdrop: Backdrop,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
     loading: Boolean = false
 ) {
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = !loading, onClick = onClick)
-            .padding(vertical = 2.dp),
+        modifier = modifier.padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            modifier = Modifier.size(48.dp),
-            shape = CircleShape,
-            color = if (active) accent else accent.copy(alpha = 0.14f),
-            contentColor = if (active) Color.White else accent
+        GlassIconButton(
+            onClick = { if (!loading) onClick() },
+            backdrop = backdrop,
+            size = 48.dp
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (loading) {
-                    InfiniteProgressIndicator(
-                        color = accent,
-                        size = 20.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+            if (loading) {
+                InfiniteProgressIndicator(
+                    color = accent,
+                    size = 20.dp
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    modifier = Modifier.size(24.dp),
+                    tint = if (active) accent else MiuixTheme.colorScheme.onSurface
+                )
             }
         }
         Spacer(Modifier.height(4.dp))

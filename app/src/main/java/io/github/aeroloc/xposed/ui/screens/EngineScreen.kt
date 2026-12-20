@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,8 +27,9 @@ import androidx.compose.ui.unit.dp
 import io.github.aeroloc.xposed.BuildConfig
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.SearchProvider
-import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
+import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.components.AeroListItem
+import io.github.aeroloc.xposed.ui.components.AeroTextField
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
 import io.github.aeroloc.xposed.ui.components.GlassCard
@@ -40,10 +39,14 @@ import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Cycle
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
@@ -53,12 +56,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun EngineScreen(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
+    scrollBehavior: ScrollBehavior,
     onShowMessage: (String) -> Unit
 ) {
     val isDark = LocalAeroLocDark.current
     val config by AeroLocRepository.config.collectAsState()
     val status by AeroLocRepository.engineStatus.collectAsState()
     val darkModeOverride by AeroLocRepository.darkModeOverride.collectAsState()
+    val tileProvider by AeroLocRepository.tileProvider.collectAsState()
     val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
     val amapApiKey by AeroLocRepository.amapApiKey.collectAsState()
     val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsState()
@@ -71,6 +76,7 @@ fun EngineScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             .padding(top = 8.dp, bottom = 20.dp),
@@ -157,7 +163,11 @@ fun EngineScreen(
                             onShowMessage("已重试连接 XposedService")
                         }
                     ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(6.dp))
                         Text("重试连接服务", maxLines = 1)
                     }
@@ -171,7 +181,11 @@ fun EngineScreen(
                             }
                         }
                     ) {
-                        Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.Cycle.toImageVector(),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(6.dp))
                         Text("全部热重载", maxLines = 1)
                     }
@@ -188,7 +202,7 @@ fun EngineScreen(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Refresh,
+                        imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                         contentDescription = "刷新",
                         tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
@@ -198,7 +212,7 @@ fun EngineScreen(
         }
 
         // 2. Live Hooked Targets (getRunningTargets)
-        SectionGroup(title = "运行中的 Hook 目标进程 (${status.runningTargets.size})", glass = true) {
+        SectionGroup(title = "运行中的 Hook 目标进程 (${status.runningTargets.size})") {
             if (status.runningTargets.isEmpty()) {
                 AeroListItem(
                     title = "暂无活跃的框架进程",
@@ -221,7 +235,6 @@ fun EngineScreen(
                             }
                         }
                     )
-                    if (idx < status.runningTargets.lastIndex) HorizontalDivider()
                 }
             }
         }
@@ -229,8 +242,7 @@ fun EngineScreen(
         // 3. System-Level Anti-Correction Switches
         SectionGroup(
             title = "系统级反纠偏开关",
-            footer = "仅在系统层按调用方包名过滤，不注入目标应用。",
-            glass = true
+            footer = "仅在系统层按调用方包名过滤，不注入目标应用。"
         ) {
             SwitchPreference(
                 title = "基站定位反纠偏",
@@ -240,7 +252,6 @@ fun EngineScreen(
                     AeroLocRepository.updateConfig { it.copy(blockCellInfo = checked) }
                 }
             )
-            HorizontalDivider()
             SwitchPreference(
                 title = "Wi-Fi 扫描与连接过滤",
                 summary = "防止通过周边或当前路由器 BSSID 反推真实位置",
@@ -249,7 +260,6 @@ fun EngineScreen(
                     AeroLocRepository.updateConfig { it.copy(blockWifiScan = checked) }
                 }
             )
-            HorizontalDivider()
             SwitchPreference(
                 title = "GNSS / NMEA / 卫星状态过滤",
                 summary = "防止原始坐标与真实星历泄露",
@@ -258,7 +268,6 @@ fun EngineScreen(
                     AeroLocRepository.updateConfig { it.copy(blockNmea = checked) }
                 }
             )
-            HorizontalDivider()
             SwitchPreference(
                 title = "拟真 GNSS 微扰动",
                 summary = "叠加 ±1.5m 自然漂移，避免坐标完全静止触发风控",
@@ -267,7 +276,6 @@ fun EngineScreen(
                     AeroLocRepository.updateConfig { it.copy(jitterEnabled = checked) }
                 }
             )
-            HorizontalDivider()
             SwitchPreference(
                 title = "融合定位穿透 (GMS / 系统 NLP)",
                 summary = "同步伪装 GMS 与系统网络定位数据",
@@ -280,10 +288,19 @@ fun EngineScreen(
 
         // 4. Search Provider & Custom API Keys
         SectionGroup(
-            title = "搜索、地图 SDK 与自定义 Key",
-            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。",
-            glass = true
+            title = "地图图源、搜索源与自定义 Key",
+            footer = "地图图源在此统一配置，作用于定位页与轨迹页。Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。"
         ) {
+            SelectionDropdown(
+                title = "地图图源",
+                summary = "定位页与轨迹页的底图来源",
+                modifier = Modifier.fillMaxWidth(),
+                options = TileProvider.entries,
+                selected = tileProvider,
+                optionLabel = { it.label },
+                onSelect = { AeroLocRepository.setTileProvider(it) },
+                backdrop = backdrop
+            )
             SelectionDropdown(
                 title = "默认搜索源",
                 modifier = Modifier.fillMaxWidth(),
@@ -293,13 +310,12 @@ fun EngineScreen(
                 onSelect = { AeroLocRepository.setDefaultSearchProvider(it) },
                 backdrop = backdrop
             )
-            HorizontalDivider()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                AeroGlassTextField(
+                AeroTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = amapKeyDraft,
                     onValueChange = { value ->
@@ -309,13 +325,12 @@ fun EngineScreen(
                     label = "高德地图 Key"
                 )
             }
-            HorizontalDivider()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                AeroGlassTextField(
+                AeroTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = tencentKeyDraft,
                     onValueChange = { value ->
@@ -325,13 +340,12 @@ fun EngineScreen(
                     label = "腾讯地图搜索 Key"
                 )
             }
-            HorizontalDivider()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                AeroGlassTextField(
+                AeroTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = tencentSdkKeyDraft,
                     onValueChange = { value ->
@@ -344,7 +358,7 @@ fun EngineScreen(
         }
 
         // 5. Appearance Theme Override
-        SectionGroup(title = "界面外观", glass = true) {
+        SectionGroup(title = "界面外观") {
             val selectedIdx = when (darkModeOverride) {
                 0 -> 1
                 1 -> 2
@@ -369,7 +383,7 @@ fun EngineScreen(
         }
 
         // 6. Active Scope Only
-        SectionGroup(title = "生效作用域", glass = true) {
+        SectionGroup(title = "生效作用域") {
             AeroListItem(
                 title = "当前生效作用域",
                 summary = if (status.scope.isEmpty()) "未获取到作用域" else status.scope.joinToString(", "),

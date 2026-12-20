@@ -30,6 +30,7 @@ import io.github.aeroloc.xposed.ui.screens.EngineScreen
 import io.github.aeroloc.xposed.ui.screens.LocationScreen
 import io.github.aeroloc.xposed.ui.screens.RouteScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -65,6 +66,15 @@ fun AeroLocApp() {
     AeroLocTheme(darkModeOverride = darkModeOverride) {
         val pageBackground = MiuixTheme.colorScheme.surface
         val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+        val routeScrollBehavior = MiuixScrollBehavior()
+        val appsScrollBehavior = MiuixScrollBehavior()
+        val engineScrollBehavior = MiuixScrollBehavior()
+        val selectedScrollBehavior = when (selectedTab) {
+            AeroLocTab.ROUTE -> routeScrollBehavior
+            AeroLocTab.APPS -> appsScrollBehavior
+            AeroLocTab.ENGINE -> engineScrollBehavior
+            else -> null
+        }
 
         Box(
             modifier = Modifier
@@ -83,7 +93,8 @@ fun AeroLocApp() {
                                 AeroLocTab.ENGINE -> "API 102 引擎"
                                 else -> "AeroLoc"
                             },
-                            backdrop = backdrop
+                            backdrop = backdrop,
+                            scrollBehavior = selectedScrollBehavior
                         )
                     }
                 },
@@ -117,16 +128,19 @@ fun AeroLocApp() {
                                     AeroLocTab.ROUTE -> RouteScreen(
                                         contentPadding = contentPadding,
                                         backdrop = backdrop,
+                                        scrollBehavior = routeScrollBehavior,
                                         onShowMessage = showMessage
                                     )
                                     AeroLocTab.APPS -> AppsScreen(
                                         contentPadding = contentPadding,
                                         backdrop = backdrop,
+                                        scrollBehavior = appsScrollBehavior,
                                         onShowMessage = showMessage
                                     )
                                     AeroLocTab.ENGINE -> EngineScreen(
                                         contentPadding = contentPadding,
                                         backdrop = backdrop,
+                                        scrollBehavior = engineScrollBehavior,
                                         onShowMessage = showMessage
                                     )
                                 }

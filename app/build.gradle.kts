@@ -106,6 +106,7 @@ dependencies {
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.glass)
+    implementation(libs.miuix.icons.symbol)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -116,7 +117,6 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.runtime)
-    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.dynamicanimation)
     implementation(libs.androidx.webkit)
     implementation(libs.kotlinx.coroutines.android)

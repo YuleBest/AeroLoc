@@ -1,29 +1,29 @@
 package io.github.aeroloc.xposed.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassCard as MiuixGlassCard
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -74,16 +74,26 @@ fun AeroListItem(
     titleColor: Color = MiuixTheme.colorScheme.onSurface,
     summaryColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
+    val titleColors = BasicComponentDefaults.titleColor(color = titleColor)
+    val summaryColors = BasicComponentDefaults.summaryColor(color = summaryColor)
+    if (summaryContent == null) {
+        BasicComponent(
+            title = title,
+            titleColor = titleColors,
+            summary = summary,
+            summaryColor = summaryColors,
+            endActions = trailing,
+            modifier = modifier,
+            onClick = onClick
+        )
+    } else {
+        BasicComponent(
+            endActions = trailing,
+            modifier = modifier,
+            onClick = onClick
+        ) {
             Text(
                 text = title,
                 style = MiuixTheme.textStyles.body1,
@@ -92,23 +102,36 @@ fun AeroListItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (summaryContent != null) {
-                summaryContent()
-            } else if (!summary.isNullOrBlank()) {
-                Text(
-                    text = summary,
-                    style = MiuixTheme.textStyles.body2,
-                    color = summaryColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(12.dp))
-            trailing()
+            summaryContent()
         }
     }
+}
+
+/**
+ * A row surface that joins adjacent rows into one rounded Miuix card inside a LazyColumn,
+ * matching the grouped card pattern used by Miuix settings screens.
+ */
+@Composable
+fun GroupedCardSegment(
+    isFirst: Boolean,
+    isLast: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 16.dp else 0.dp,
+        topEnd = if (isFirst) 16.dp else 0.dp,
+        bottomStart = if (isLast) 16.dp else 0.dp,
+        bottomEnd = if (isLast) 16.dp else 0.dp
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer),
+        content = content
+    )
 }
 
 @Suppress("DEPRECATION")

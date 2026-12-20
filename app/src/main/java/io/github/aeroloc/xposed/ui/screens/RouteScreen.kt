@@ -14,12 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddLocationAlt
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,13 +32,11 @@ import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.engine.RouteSimulator
 import io.github.aeroloc.xposed.model.LoopMode
 import io.github.aeroloc.xposed.model.SpeedPreset
-import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.MapPickerWebView
-import io.github.aeroloc.xposed.ui.components.SelectionDropdown
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
@@ -52,14 +45,21 @@ import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
 import io.github.aeroloc.xposed.ui.theme.TabularMonoStyle
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AddMarker
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Power
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -67,6 +67,7 @@ import java.util.Locale
 fun RouteScreen(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
+    scrollBehavior: ScrollBehavior,
     onShowMessage: (String) -> Unit
 ) {
     val isDark = LocalAeroLocDark.current
@@ -97,6 +98,7 @@ fun RouteScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             .padding(top = 8.dp, bottom = 20.dp),
@@ -200,7 +202,11 @@ fun RouteScreen(
                     }
                 ) {
                     Icon(
-                        imageVector = if (routeState.isRunning && !routeState.isPaused) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        imageVector = if (routeState.isRunning && !routeState.isPaused) {
+                            MiuixIcons.Symbol.Pause.toImageVector()
+                        } else {
+                            MiuixIcons.Symbol.Play.toImageVector()
+                        },
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -222,7 +228,11 @@ fun RouteScreen(
                     },
                     enabled = routeState.isRunning
                 ) {
-                    Icon(Icons.Filled.Stop, contentDescription = "停止", modifier = Modifier.size(20.dp))
+                    Icon(
+                        imageVector = MiuixIcons.Symbol.Power.toImageVector(),
+                        contentDescription = "停止",
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
 
                 IconButton(
@@ -232,7 +242,11 @@ fun RouteScreen(
                     },
                     enabled = !isWaypointsLocked
                 ) {
-                    Icon(Icons.Filled.AddLocationAlt, contentDescription = "加入当前点", modifier = Modifier.size(20.dp))
+                    Icon(
+                        imageVector = MiuixIcons.Symbol.AddMarker.toImageVector(),
+                        contentDescription = "加入当前点",
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -244,16 +258,6 @@ fun RouteScreen(
                 .padding(horizontal = 12.dp),
             contentPadding = 10.dp
         ) {
-            SelectionDropdown(
-                title = "地图图源",
-                modifier = Modifier.fillMaxWidth(),
-                options = TileProvider.entries.toList(),
-                selected = tileProvider,
-                optionLabel = { it.label },
-                onSelect = { AeroLocRepository.setTileProvider(it) },
-                backdrop = backdrop
-            )
-            Spacer(Modifier.height(8.dp))
             MapPickerWebView(
                 latitudeWgs84 = config.latitude,
                 longitudeWgs84 = config.longitude,
@@ -269,12 +273,6 @@ fun RouteScreen(
                         onShowMessage("已添加航点 #${AeroLocRepository.waypoints.value.size}")
                     }
                 },
-                onCycleTileProvider = {
-                    val entries = TileProvider.entries
-                    val next = entries[(entries.indexOf(tileProvider) + 1) % entries.size]
-                    AeroLocRepository.setTileProvider(next)
-                    onShowMessage("已切换图源: ${next.label}")
-                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
@@ -282,7 +280,7 @@ fun RouteScreen(
         }
 
         // 3. Speed & Loop Mode Controls
-        SectionGroup(title = "速度与循环策略", glass = true) {
+        SectionGroup(title = "速度与循环策略") {
             GlassSegmentedTabRow(
                 tabs = SpeedPreset.entries.map { it.label },
                 selectedIndex = activePresetIndex.coerceAtLeast(0),
@@ -297,7 +295,6 @@ fun RouteScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             )
-            HorizontalDivider()
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -324,7 +321,6 @@ fun RouteScreen(
                     valueRange = 0.5f..30f
                 )
             }
-            HorizontalDivider()
             GlassSegmentedTabRow(
                 tabs = LoopMode.entries.map { it.label },
                 selectedIndex = loopMode.ordinal,
@@ -341,7 +337,6 @@ fun RouteScreen(
         // 4. Waypoints List
         SectionGroup(
             title = "航点列表 (${waypoints.size})",
-            glass = true,
             footer = if (isWaypointsLocked) {
                 "轨迹运行中，停止后可编辑航点。"
             } else {
@@ -371,7 +366,7 @@ fun RouteScreen(
                                 enabled = !isWaypointsLocked
                             ) {
                                 Icon(
-                                    Icons.Filled.DeleteOutline,
+                                    MiuixIcons.Symbol.Delete.toImageVector(),
                                     contentDescription = "删除航点",
                                     modifier = Modifier.size(20.dp),
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions
@@ -379,10 +374,8 @@ fun RouteScreen(
                             }
                         }
                     )
-                    if (idx < waypoints.lastIndex) HorizontalDivider()
                 }
-                HorizontalDivider()
-                Row(
+                    Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -402,7 +395,7 @@ fun RouteScreen(
         }
 
         // 5. Floating Joystick Preferences
-        SectionGroup(title = "悬浮摇杆外观", glass = true) {
+        SectionGroup(title = "悬浮摇杆外观") {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
