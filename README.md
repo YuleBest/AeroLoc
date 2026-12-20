@@ -9,13 +9,13 @@
 <img src="https://img.shields.io/badge/Android-12%20--%2017%20(API%2031--37)-3DDC84?logo=android&logoColor=white" alt="Android"/>
 <img src="https://img.shields.io/badge/libxposed-API%20102-007AFF" alt="libxposed API 102"/>
 <img src="https://img.shields.io/badge/SELinux-Enforcing-007AFF" alt="SELinux Enforcing"/>
-<img src="https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin"/>
+<img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin"/>
 <img src="https://img.shields.io/badge/UI-Miuix%200.9.5--rc06-3482FF" alt="Miuix"/>
 </p>
 
 **AeroLoc** 是一款专为现代 **libxposed API 102** 打造的 Android 框架层虚拟定位模块。与传统直接向目标 App 注入代码的方案不同，AeroLoc 仅在 `system_server` 与 `com.android.phone` 中完成定位拦截与反纠偏，**不向任何第三方目标应用注入代码**，在不宽容SEliunx的同时，支持按应用分流、独立坐标覆盖、悬浮摇杆、轨迹模拟并支持热重载。最重要的是承诺免费，无任何付费选项😋😋
 我们可能会删库跑路，但是绝对不会变质😋
-高德 / 腾讯地点搜索支持在「引擎」页填写自己的 WebService Key，OSM 底图继续使用 OpenStreetMap Nominatim 搜索。
+高德 / 腾讯地点搜索支持在「设置 → 图源」页填写自己的 WebService Key，OSM 底图继续使用 OpenStreetMap Nominatim 搜索；地图图源同时支持高德、腾讯、百度（BD-09）与 OpenStreetMap。
 ## 核心特性
 
 * **零注入第三方应用（Framework-Only）**
@@ -44,7 +44,7 @@
 
 * **实时移动模拟与自由选点**
 
-  * **免费交互式地图**：内置 Leaflet 离线网格兜底、1:1 地图与下拉图源切换（高德 GCJ-02 / 腾讯 GCJ-02 / OpenStreetMap）、WGS-84 与 GCJ-02 自动纠偏转换；搜索支持高德、腾讯 WebService（需在「引擎」页填写自定义 Key，缺省回退默认搜索源）及 Nominatim（客户端自动限速 ≤1 req/s）。
+  * **免费交互式地图**：内置 Leaflet 离线网格兜底、1:1 地图与图源切换（高德 GCJ-02 / 腾讯 GCJ-02 / 百度 BD-09 / OpenStreetMap）、WGS-84 / GCJ-02 / BD-09 自动纠偏转换；搜索支持高德、腾讯 WebService（需在「设置 → 图源」页填写自定义 Key，缺省回退默认搜索源）及 Nominatim（客户端自动限速 ≤1 req/s）。
 
   * **悬浮摇杆**：支持透明度与尺寸调节、折叠胶囊态，实时调节移动方向、速度与朝向。
 
@@ -86,7 +86,7 @@
 
    * 在 **应用** 页勾选需要伪装的目标应用（可点击设置独立坐标）；
 
-   * 在 **轨迹** 页规划路线，在 **引擎** 页查看实时进程状态、执行热重载、开关基站 / Wi-Fi / GNSS / 融合定位穿透等系统级反纠偏开关，并统一设置地图图源、默认搜索源与高德 / 腾讯地图 Key（Key 仅保存在本机）。
+   * 在 **轨迹** 页规划路线，在 **设置 → 引擎** 页查看实时进程状态、执行热重载、开关基站 / Wi-Fi / GNSS / 融合定位穿透等系统级反纠偏开关；在 **设置 → 图源** 页配置地图图源、默认搜索源与高德 / 腾讯地图 Key（Key 仅保存在本机）。
 
 ## 架构说明与已知限制
 
@@ -143,7 +143,7 @@ keyPassword=your-key-password
 
 * `SYSTEM_ALERT_WINDOW` / `FOREGROUND_SERVICE_SPECIAL_USE` / `POST_NOTIFICATIONS`：仅在手动开启悬浮摇杆时使用。
 
-* `INTERNET` / `ACCESS_NETWORK_STATE`：仅用于地图选点器加载高德 / 腾讯 / OpenStreetMap 瓦片及高德 / 腾讯 / Nominatim 地点搜索。
+* `INTERNET` / `ACCESS_NETWORK_STATE`：仅用于地图选点器加载高德 / 腾讯 / 百度 / OpenStreetMap 瓦片及高德 / 腾讯 / Nominatim 地点搜索。
 
 * `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`：仅在手动点击地图下方「真实位置」按钮时单次读取本机真实位置，不上传、不持续追踪。
 
@@ -153,6 +153,6 @@ keyPassword=your-key-password
 
 * [Miuix](https://github.com/compose-miuix-ui/miuix) — HyperOS 风格 Compose 组件库
 
-* [Leaflet](https://leafletjs.com/) / OpenStreetMap / 高德地图瓦片 / 腾讯地图瓦片 / Nominatim / 高德与腾讯 WebService 搜索
+* [Leaflet](https://leafletjs.com/) / OpenStreetMap / 高德地图瓦片 / 腾讯地图瓦片 / 百度地图瓦片 / Nominatim / 高德与腾讯 WebService 搜索
 
 > **免责声明**：本项目仅供学习研究 Android 系统定位架构、LSPosed/libxposed API 102 开发与地理信息应用测试使用，请遵守当地法律法规及服务条款，切勿用于任何违规用途。
