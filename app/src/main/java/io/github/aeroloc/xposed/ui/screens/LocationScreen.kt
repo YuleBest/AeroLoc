@@ -1010,8 +1010,7 @@ private fun MapControlButton(
     loading: Boolean = false
 ) {
     GlassIconButton(
-        onClick = onClick,
-        enabled = !loading,
+        onClick = { if (!loading) onClick() },
         backdrop = backdrop,
         size = 44.dp
     ) {
