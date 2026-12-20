@@ -26,6 +26,9 @@ val LocalAeroLocDark = staticCompositionLocalOf { false }
 /** Whether tabular/technical values should use the system monospace font. */
 val LocalAeroLocMonospace = staticCompositionLocalOf { true }
 
+/** Whether Miuix glass surfaces should sample and blur the content behind them. */
+val LocalBackgroundBlurEnabled = staticCompositionLocalOf { true }
+
 /**
  * AeroLoc semantic status colors layered on top of Miuix's HyperOS-style light/dark palette.
  */

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateListOf
@@ -42,6 +43,7 @@ import io.github.aeroloc.xposed.ui.screens.SettingsAppearanceScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsEngineScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
+import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -74,15 +76,16 @@ private fun TabPageScaffold(
     outerPadding: PaddingValues,
     content: @Composable (PaddingValues) -> Unit
 ) {
+    val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
             GlassTopAppBar(
                 title = title,
-                backdrop = backdrop,
+                backdrop = backdrop.takeIf { backgroundBlurEnabled },
                 scrollBehavior = scrollBehavior,
-                progressiveBlur = true
+                progressiveBlur = backgroundBlurEnabled
             )
         }
     ) { innerPadding ->
@@ -119,6 +122,7 @@ fun AeroLocApp() {
     val themePaletteStyle by AeroLocRepository.themePaletteStyle.collectAsState()
     val themeColorSpec by AeroLocRepository.themeColorSpec.collectAsState()
     val monospaceFontEnabled by AeroLocRepository.monospaceFontEnabled.collectAsState()
+    val backgroundBlurEnabled by AeroLocRepository.backgroundBlurEnabled.collectAsState()
     var selectedTab by rememberSaveable { mutableStateOf(AeroLocTab.LOCATION) }
     // Keep every visited tab composed so scroll positions, maps, search state and
     // the installed-app list are preserved across tab switches (no reload on return).
@@ -162,17 +166,18 @@ fun AeroLocApp() {
         }
     }
 
-    AeroLocTheme(
-        darkModeOverride = darkModeOverride,
-        monetEnabled = monetEnabled,
-        paletteStyle = themePaletteStyle,
-        colorSpec = themeColorSpec,
-        monospaceFont = monospaceFontEnabled
-    ) {
-        val pageBackground = MiuixTheme.colorScheme.surface
-        val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-        val routeScrollBehavior = MiuixScrollBehavior()
-        val appsScrollBehavior = MiuixScrollBehavior()
+    CompositionLocalProvider(LocalBackgroundBlurEnabled provides backgroundBlurEnabled) {
+        AeroLocTheme(
+            darkModeOverride = darkModeOverride,
+            monetEnabled = monetEnabled,
+            paletteStyle = themePaletteStyle,
+            colorSpec = themeColorSpec,
+            monospaceFont = monospaceFontEnabled
+        ) {
+            val pageBackground = MiuixTheme.colorScheme.surface
+            val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+            val routeScrollBehavior = MiuixScrollBehavior()
+            val appsScrollBehavior = MiuixScrollBehavior()
 
         Box(
             modifier = Modifier
@@ -203,7 +208,7 @@ fun AeroLocApp() {
                                             selectTab(tab)
                                         }
                                     },
-                                    backdrop = backdrop
+                                    backdrop = if (backgroundBlurEnabled) backdrop else null
                                 )
                                 if (!mainActive) {
                                     // The bottom navigation sits below secondary pages and must not
@@ -240,13 +245,25 @@ fun AeroLocApp() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .then(if (active) Modifier.layerBackdrop(backdrop) else Modifier)
+                                        .then(
+                                            if (active && backgroundBlurEnabled) {
+                                                Modifier.layerBackdrop(backdrop)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                 ) {
                                     if (tab == AeroLocTab.LOCATION) {
                                         AtmosphericBackground(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .layerBackdrop(pageBackdrop)
+                                                .then(
+                                                    if (backgroundBlurEnabled) {
+                                                        Modifier.layerBackdrop(pageBackdrop)
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
                                         ) {
                                             LocationScreen(
                                                 contentPadding = outerPadding,
@@ -275,7 +292,13 @@ fun AeroLocApp() {
                                             AtmosphericBackground(
                                                 modifier = Modifier
                                                     .fillMaxSize()
-                                                    .layerBackdrop(pageBackdrop)
+                                                    .then(
+                                                        if (backgroundBlurEnabled) {
+                                                            Modifier.layerBackdrop(pageBackdrop)
+                                                        } else {
+                                                            Modifier
+                                                        }
+                                                    )
                                             ) {
                                                 when (tab) {
                                                     AeroLocTab.ROUTE -> RouteScreen(
@@ -343,5 +366,6 @@ fun AeroLocApp() {
                 }
             }
         }
+    }
     }
 }

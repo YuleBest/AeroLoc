@@ -46,6 +46,7 @@ import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.navigation.AppRoute
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
+import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -58,11 +59,11 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Activity
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ConnectionSpeed
 import top.yukonga.miuix.kmp.icon.symbol.Cycle
 import top.yukonga.miuix.kmp.icon.symbol.Data
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
@@ -70,6 +71,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Feedback1
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Key
 import top.yukonga.miuix.kmp.icon.symbol.Keyboard
+import top.yukonga.miuix.kmp.icon.symbol.Layers
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.MapAlbum
 import top.yukonga.miuix.kmp.icon.symbol.Pin
@@ -125,10 +127,12 @@ private fun SettingsRoutePage(
     title: String,
     outerPadding: PaddingValues,
     onBack: (() -> Unit)? = null,
-    content: @Composable (PaddingValues, Backdrop, ScrollBehavior) -> Unit
+    content: @Composable (PaddingValues, Backdrop?, ScrollBehavior) -> Unit
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
     val routeBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
+    val effectiveBackdrop = routeBackdrop.takeIf { backgroundBlurEnabled }
     val scrollBehavior = MiuixScrollBehavior()
     val barrierModifier = if (onBack != null) {
         Modifier.pointerInput(Unit) {
@@ -151,13 +155,13 @@ private fun SettingsRoutePage(
                 GlassTopAppBar(
                     title = title,
                     isContentScrolled = true,
-                    backdrop = routeBackdrop,
+                    backdrop = effectiveBackdrop,
                     scrollBehavior = scrollBehavior,
-                    progressiveBlur = true,
+                    progressiveBlur = backgroundBlurEnabled,
                     navigationIcon = {
                         GlassIconButton(
                             onClick = onBack,
-                            backdrop = routeBackdrop
+                            backdrop = effectiveBackdrop
                         ) {
                             Icon(
                                 imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
@@ -171,9 +175,9 @@ private fun SettingsRoutePage(
             } else {
                 GlassTopAppBar(
                     title = title,
-                    backdrop = routeBackdrop,
+                    backdrop = effectiveBackdrop,
                     scrollBehavior = scrollBehavior,
-                    progressiveBlur = true
+                    progressiveBlur = backgroundBlurEnabled
                 )
             }
         }
@@ -201,9 +205,11 @@ private fun SettingsRoutePage(
         AtmosphericBackground(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(routeBackdrop)
+                .then(
+                    if (backgroundBlurEnabled) Modifier.layerBackdrop(routeBackdrop) else Modifier
+                )
         ) {
-            content(pagePadding, routeBackdrop, scrollBehavior)
+            content(pagePadding, effectiveBackdrop, scrollBehavior)
         }
     }
 }
@@ -627,7 +633,7 @@ private fun colorSpecLabel(spec: ThemeColorSpec): String = when (spec) {
 @Composable
 private fun AppearancePage(
     contentPadding: PaddingValues,
-    backdrop: Backdrop,
+    backdrop: Backdrop?,
     scrollBehavior: ScrollBehavior
 ) {
     val darkModeOverride by AeroLocRepository.darkModeOverride.collectAsState()
@@ -635,40 +641,49 @@ private fun AppearancePage(
     val paletteStyle by AeroLocRepository.themePaletteStyle.collectAsState()
     val colorSpec by AeroLocRepository.themeColorSpec.collectAsState()
     val monospaceEnabled by AeroLocRepository.monospaceFontEnabled.collectAsState()
+    val frameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsState()
+    val backgroundBlurEnabled by AeroLocRepository.backgroundBlurEnabled.collectAsState()
     val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier.settingsPage(contentPadding, scrollBehavior, scrollState),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        SectionGroup(title = "主题模式") {
-            val selectedIdx = when (darkModeOverride) {
-                0 -> 1
-                1 -> 2
-                else -> 0
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Theme, endPadding = 16.dp)
-                GlassSegmentedTabRow(
-                    tabs = listOf("跟随系统", "浅色", "深色"),
-                    selectedIndex = selectedIdx,
-                    onSelect = { idx ->
-                        val mode = when (idx) {
-                            1 -> 0
-                            2 -> 1
-                            else -> -1
-                        }
-                        AeroLocRepository.setDarkModeOverride(mode)
-                    },
-                    backdrop = backdrop,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        SectionGroup(title = "主题") {
+            SelectionDropdown(
+                title = "主题模式",
+                summary = "跟随系统、浅色或深色",
+                modifier = Modifier.fillMaxWidth(),
+                options = listOf(-1, 0, 1),
+                selected = darkModeOverride,
+                optionLabel = { mode ->
+                    when (mode) {
+                        -1 -> "跟随系统"
+                        0 -> "浅色"
+                        else -> "深色"
+                    }
+                },
+                onSelect = { AeroLocRepository.setDarkModeOverride(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Theme) },
+                backdrop = backdrop
+            )
+        }
+
+        SectionGroup(title = "显示与性能") {
+            SwitchPreference(
+                title = "帧率限制",
+                summary = "开启后将地图区域限制为 60 FPS；关闭则不限制帧率",
+                checked = frameRateLimitEnabled,
+                onCheckedChange = { AeroLocRepository.setMapFrameRateLimitEnabled(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.ConnectionSpeed) }
+            )
+            SwitchPreference(
+                title = "背景模糊",
+                summary = "关闭时不显示抽屉、顶栏、底栏与弹窗的背景模糊效果",
+                checked = backgroundBlurEnabled,
+                onCheckedChange = { AeroLocRepository.setBackgroundBlurEnabled(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Layers) }
+            )
         }
 
         SectionGroup(
@@ -752,7 +767,7 @@ private fun ApiKeyField(
 @Composable
 private fun ApiKeyPage(
     contentPadding: PaddingValues,
-    backdrop: Backdrop,
+    backdrop: Backdrop?,
     scrollBehavior: ScrollBehavior
 ) {
     val scrollState = rememberScrollState()

@@ -3,6 +3,9 @@ package io.github.aeroloc.xposed.ui.screens
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,8 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,12 +30,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -37,16 +47,22 @@ import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.AppOverride
 import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.InstalledAppInfo
+import io.github.aeroloc.xposed.model.PlaceSearchItem
+import io.github.aeroloc.xposed.model.PlaceSearchResult
+import io.github.aeroloc.xposed.model.PlaceSearcher
 import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroTextField
 import io.github.aeroloc.xposed.ui.components.GroupedCardSegment
 import io.github.aeroloc.xposed.ui.components.SectionGroup
+import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
@@ -57,9 +73,12 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -90,6 +109,56 @@ fun AppsScreen(
     var latDraft by remember { mutableStateOf("") }
     var lngDraft by remember { mutableStateOf("") }
     var altDraft by remember { mutableStateOf("") }
+
+    val favorites by AeroLocRepository.favorites.collectAsState()
+    val tileProvider by AeroLocRepository.tileProvider.collectAsState()
+    val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
+    val amapApiKey by AeroLocRepository.amapApiKey.collectAsState()
+    val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsState()
+    val scope = rememberCoroutineScope()
+    val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
+    val activeSearchSource = PlaceSearcher.resolveSource(
+        tileProvider,
+        defaultSearchProvider,
+        amapApiKey,
+        tencentApiKey
+    )
+    var overrideSearchQuery by remember { mutableStateOf("") }
+    var overrideSearching by remember { mutableStateOf(false) }
+    var overrideSearchResults by remember { mutableStateOf<List<PlaceSearchItem>>(emptyList()) }
+
+    val performOverrideSearch: () -> Unit = {
+        if (!overrideSearching && overrideSearchQuery.isNotBlank()) {
+            scope.launch {
+                overrideSearching = true
+                val source = PlaceSearcher.resolveSource(
+                    tileProvider,
+                    defaultSearchProvider,
+                    amapApiKey,
+                    tencentApiKey
+                )
+                val result = PlaceSearcher.search(
+                    query = overrideSearchQuery,
+                    source = source,
+                    amapKey = amapApiKey,
+                    tencentKey = tencentApiKey,
+                    nearLat = config.latitude,
+                    nearLng = config.longitude
+                )
+                overrideSearching = false
+                when (result) {
+                    is PlaceSearchResult.Success -> {
+                        overrideSearchResults = result.items
+                        if (result.items.isEmpty()) onShowMessage("未找到匹配地点")
+                    }
+                    is PlaceSearchResult.Error -> {
+                        overrideSearchResults = emptyList()
+                        onShowMessage(result.message)
+                    }
+                }
+            }
+        }
+    }
 
     // Reload installed apps automatically whenever returning to the app
     DisposableEffect(lifecycleOwner) {
@@ -289,6 +358,9 @@ fun AppsScreen(
                                             "%.1f",
                                             override?.altitude ?: config.altitude
                                         )
+                                        overrideSearchQuery = ""
+                                        overrideSearchResults = emptyList()
+                                        overrideSearching = false
                                         overrideDialogVisible = true
                                     }
                                 ) {
@@ -321,12 +393,145 @@ fun AppsScreen(
     // Persistent Per-App Coordinate Override Glass Dialog
     GlassDialog(
         show = overrideDialogVisible,
-        backdrop = backdrop,
+        backdrop = backdrop.takeIf { backgroundBlurEnabled },
         title = "独立坐标 · $editingAppName",
         summary = "为 $editingPkg 设定专属 WGS-84 坐标（全部留空或清除则跟随全局坐标）。",
         onDismissRequest = { overrideDialogVisible = false }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+        ) {
+            if (favorites.isNotEmpty()) {
+                Text(
+                    text = "收藏地点",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    favorites.forEach { fav ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                .clickable {
+                                    latDraft = String.format(Locale.US, "%.6f", fav.latitude)
+                                    lngDraft = String.format(Locale.US, "%.6f", fav.longitude)
+                                    altDraft = String.format(Locale.US, "%.1f", fav.altitude)
+                                    overrideSearchQuery = ""
+                                    overrideSearchResults = emptyList()
+                                    onShowMessage("已选择收藏地点: ${fav.name.take(24)}")
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Favorites.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MiuixTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = fav.name,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            val canOverrideSearch = !overrideSearching && overrideSearchQuery.isNotBlank()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AeroGlassTextField(
+                    modifier = Modifier.weight(1f),
+                    value = overrideSearchQuery,
+                    onValueChange = { overrideSearchQuery = it },
+                    label = "搜索地点 (${activeSearchSource.label})"
+                )
+                GlassIconButton(
+                    onClick = { if (canOverrideSearch) performOverrideSearch() },
+                    backdrop = backdrop.takeIf { backgroundBlurEnabled },
+                    size = 48.dp
+                ) {
+                    if (overrideSearching) {
+                        InfiniteProgressIndicator(
+                            color = MiuixTheme.colorScheme.primary,
+                            size = 20.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.Search.toImageVector(),
+                            contentDescription = "搜索地点",
+                            modifier = Modifier.size(22.dp),
+                            tint = if (canOverrideSearch) {
+                                MiuixTheme.colorScheme.primary
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantActions
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (overrideSearchResults.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    overrideSearchResults.take(4).forEach { result ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainer)
+                                .clickable {
+                                    latDraft = String.format(Locale.US, "%.6f", result.lat)
+                                    lngDraft = String.format(Locale.US, "%.6f", result.lng)
+                                    if (altDraft.isBlank()) {
+                                        altDraft = String.format(Locale.US, "%.1f", config.altitude)
+                                    }
+                                    overrideSearchQuery = result.displayName
+                                    overrideSearchResults = emptyList()
+                                    onShowMessage("已选择地点: ${result.displayName.take(24)}")
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.Search.toImageVector(),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MiuixTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = result.displayName,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
             AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = latDraft,

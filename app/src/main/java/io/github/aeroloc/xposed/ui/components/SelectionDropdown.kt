@@ -2,6 +2,7 @@ package io.github.aeroloc.xposed.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -20,7 +21,8 @@ fun <T> SelectionDropdown(
 ) {
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val labels = options.map(optionLabel)
-    if (backdrop != null) {
+    val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
+    if (backdrop != null && backgroundBlurEnabled) {
         GlassDropdownPreference(
             title = title,
             summary = summary,

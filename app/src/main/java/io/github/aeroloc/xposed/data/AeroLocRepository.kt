@@ -109,6 +109,12 @@ object AeroLocRepository {
     private val _monospaceFontEnabled = MutableStateFlow(true)
     val monospaceFontEnabled: StateFlow<Boolean> = _monospaceFontEnabled.asStateFlow()
 
+    private val _mapFrameRateLimitEnabled = MutableStateFlow(false)
+    val mapFrameRateLimitEnabled: StateFlow<Boolean> = _mapFrameRateLimitEnabled.asStateFlow()
+
+    private val _backgroundBlurEnabled = MutableStateFlow(true)
+    val backgroundBlurEnabled: StateFlow<Boolean> = _backgroundBlurEnabled.asStateFlow()
+
     private val _defaultSearchProvider = MutableStateFlow(SearchProvider.TENCENT)
     val defaultSearchProvider: StateFlow<SearchProvider> = _defaultSearchProvider.asStateFlow()
 
@@ -725,6 +731,22 @@ object AeroLocRepository {
         }
     }
 
+    fun setMapFrameRateLimitEnabled(enabled: Boolean) {
+        _mapFrameRateLimitEnabled.value = enabled
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()
+                ?.putBoolean(ConfigKeys.KEY_MAP_FRAME_RATE_LIMIT_ENABLED, enabled)?.apply()
+        }
+    }
+
+    fun setBackgroundBlurEnabled(enabled: Boolean) {
+        _backgroundBlurEnabled.value = enabled
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()
+                ?.putBoolean(ConfigKeys.KEY_BACKGROUND_BLUR_ENABLED, enabled)?.apply()
+        }
+    }
+
     fun setDefaultSearchProvider(provider: SearchProvider) {
         _defaultSearchProvider.value = provider
         appContext?.let {
@@ -865,6 +887,11 @@ object AeroLocRepository {
             )
         }.getOrDefault(ThemeColorSpec.Spec2021)
         _monospaceFontEnabled.value = prefs.getBoolean(ConfigKeys.KEY_MONOSPACE_FONT_ENABLED, true)
+        _mapFrameRateLimitEnabled.value = prefs.getBoolean(
+            ConfigKeys.KEY_MAP_FRAME_RATE_LIMIT_ENABLED,
+            false
+        )
+        _backgroundBlurEnabled.value = prefs.getBoolean(ConfigKeys.KEY_BACKGROUND_BLUR_ENABLED, true)
         _defaultSearchProvider.value = runCatching {
             SearchProvider.valueOf(prefs.getString(ConfigKeys.KEY_DEFAULT_SEARCH_PROVIDER, SearchProvider.TENCENT.name)!!)
         }.getOrDefault(SearchProvider.TENCENT)

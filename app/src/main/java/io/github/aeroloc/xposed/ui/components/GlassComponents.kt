@@ -252,6 +252,7 @@ fun MapPickerWebView(
     longitudeWgs84: Double,
     tileProvider: TileProvider,
     isDark: Boolean,
+    frameRateLimitEnabled: Boolean = false,
     waypoints: List<RouteWaypoint> = emptyList(),
     routeMode: Boolean = false,
     onMapTapWgs84: (Double, Double) -> Unit,
@@ -277,6 +278,7 @@ fun MapPickerWebView(
     val latestMapPoint by rememberUpdatedState(mapPoint)
     val latestWaypoints by rememberUpdatedState(waypoints)
     val latestEffectiveTile by rememberUpdatedState(effectiveTile)
+    val latestFrameRateLimitEnabled by rememberUpdatedState(frameRateLimitEnabled)
     // WebView CSS px map 1:1 to Android dp with the viewport meta initial-scale=1.0
     val bottomInsetCssPx = bottomInset.value.roundToInt()
     val latestBottomInsetCssPx by rememberUpdatedState(bottomInsetCssPx)
@@ -318,6 +320,14 @@ fun MapPickerWebView(
     LaunchedEffect(bottomInsetCssPx, webViewRef) {
         val wv = webViewRef ?: return@LaunchedEffect
         wv.evaluateJavascript("if(window.refreshBottomInset){window.refreshBottomInset();}", null)
+    }
+
+    LaunchedEffect(frameRateLimitEnabled, webViewRef) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        wv.evaluateJavascript(
+            "if(window.setMapFrameRateLimit){window.setMapFrameRateLimit($frameRateLimitEnabled);}",
+            null
+        )
     }
 
     // Decoupled route update (runs ONLY when waypoints list or tile coordinate system changes)
@@ -421,6 +431,10 @@ fun MapPickerWebView(
                             view?.evaluateJavascript(markerJs, null)
                             view?.evaluateJavascript("if(window.updateRoute){window.updateRoute($wpJson);}", null)
                             view?.evaluateJavascript("if(window.refreshBottomInset){window.refreshBottomInset();}", null)
+                            view?.evaluateJavascript(
+                                "if(window.setMapFrameRateLimit){window.setMapFrameRateLimit($latestFrameRateLimitEnabled);}",
+                                null
+                            )
                         }
 
                         override fun onReceivedError(
@@ -640,6 +654,43 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://appassets.androidplatform.net; img-src 'self' data: blob: https://*.is.autonavi.com https://*.map.gtimg.com https://*.openstreetmap.org https://tile.openstreetmap.org https://*.bdimg.com; style-src 'self' 'unsafe-inline' https://appassets.androidplatform.net; script-src 'self' 'unsafe-inline' https://appassets.androidplatform.net;">
 <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/leaflet/leaflet.min.css"/>
+<script>
+  (function() {
+    var nativeRaf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : null;
+    var nativeCancel = window.cancelAnimationFrame ? window.cancelAnimationFrame.bind(window) : null;
+    if (!nativeRaf) return;
+    var limitEnabled = false;
+    var nextId = 1;
+    var frames = {};
+    window.requestAnimationFrame = function(cb) {
+      var id = nextId++;
+      if (limitEnabled) {
+        var timer = setTimeout(function() {
+          delete frames[id];
+          cb(performance.now());
+        }, 1000 / 60);
+        frames[id] = { timer: timer, nativeId: 0 };
+      } else {
+        var nativeId = nativeRaf(function(ts) {
+          delete frames[id];
+          cb(ts);
+        });
+        frames[id] = { timer: 0, nativeId: nativeId };
+      }
+      return id;
+    };
+    window.cancelAnimationFrame = function(id) {
+      var entry = frames[id];
+      if (!entry) return;
+      if (entry.timer) clearTimeout(entry.timer);
+      if (entry.nativeId && nativeCancel) nativeCancel(entry.nativeId);
+      delete frames[id];
+    };
+    window.setMapFrameRateLimit = function(enabled) {
+      limitEnabled = !!enabled;
+    };
+  })();
+</script>
 <script src="https://appassets.androidplatform.net/assets/leaflet/leaflet.min.js"></script>
 <style>
   :root { color-scheme: light dark; }

@@ -77,6 +77,7 @@ import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
+import io.github.aeroloc.xposed.ui.components.AeroSegmentedTabRow
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.MapPickerWebView
 import io.github.aeroloc.xposed.ui.components.MapZoomController
@@ -85,6 +86,7 @@ import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.components.TencentMapView
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
+import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.tabularDisplayStyle
 import kotlinx.coroutines.Job
@@ -101,7 +103,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
@@ -152,8 +153,10 @@ fun LocationScreen(
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val isDark = LocalAeroLocDark.current
+    val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
 
     val config by AeroLocRepository.config.collectAsState()
+    val mapFrameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsState()
     val coordSystem by AeroLocRepository.coordSystem.collectAsState()
     val tileProvider by AeroLocRepository.tileProvider.collectAsState()
     val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
@@ -454,7 +457,7 @@ fun LocationScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(mapBackdrop)
+                .then(if (backgroundBlurEnabled) Modifier.layerBackdrop(mapBackdrop) else Modifier)
         ) {
         if (tileProvider == TileProvider.TENCENT_STANDARD && tencentMapSdkKey.isNotBlank()) {
             TencentMapView(
@@ -463,6 +466,7 @@ fun LocationScreen(
                 isDark = isDark,
                 mapKey = tencentMapSdkKey,
                 bottomInset = sheetHeightDp,
+                frameRateLimitEnabled = mapFrameRateLimitEnabled,
                 onMapTapWgs84 = { wgsLat, wgsLng ->
                     AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
                 },
@@ -475,6 +479,7 @@ fun LocationScreen(
                 longitudeWgs84 = config.longitude,
                 tileProvider = tileProvider,
                 isDark = isDark,
+                frameRateLimitEnabled = mapFrameRateLimitEnabled,
                 onMapTapWgs84 = { wgsLat, wgsLng ->
                     AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
                 },
@@ -494,12 +499,15 @@ fun LocationScreen(
                 .fillMaxWidth()
                 .height(sheetHeightDp)
                 .glassPanel(
-                    backdrop = mapBackdrop,
+                    backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
                     shape = GlassShape(28.dp),
                     style = GlassDefaults.style(isDark),
                     material = GlassMaterials.puredThinGlass(isDark),
                     stroke = GlassEdgeStrokes.forTheme(isDark),
-                    shading = false
+                    shading = false,
+                    fallback = Modifier
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
                 )
         ) {
             Column(
@@ -548,7 +556,7 @@ fun LocationScreen(
                         val canSearch = !searching && searchQuery.isNotBlank()
                         GlassIconButton(
                             onClick = { if (canSearch) performSearch() },
-                            backdrop = mapBackdrop,
+                            backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
                             size = 48.dp
                         ) {
                             if (searching) {
@@ -586,7 +594,7 @@ fun LocationScreen(
                             label = if (joystickRunning) "关闭摇杆" else "悬浮摇杆",
                             icon = MiuixIcons.Symbol.GameConsole.toImageVector(),
                             accent = MiuixTheme.colorScheme.primary,
-                            backdrop = mapBackdrop,
+                            backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
                             active = joystickRunning,
                             onClick = toggleJoystick,
                             modifier = Modifier.weight(1f)
@@ -595,7 +603,7 @@ fun LocationScreen(
                             label = "收藏当前点",
                             icon = MiuixIcons.Symbol.AddBookmark.toImageVector(),
                             accent = Color(0xFFF59E0B),
-                            backdrop = mapBackdrop,
+                            backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
                             onClick = {
                                 favNameDraft = ""
                                 showFavDialog = true
@@ -606,7 +614,7 @@ fun LocationScreen(
                             label = if (locatingReal) "定位中…" else "真实位置",
                             icon = MiuixIcons.Symbol.Location.toImageVector(),
                             accent = AtmosphericTokens.statusSuccess(isDark),
-                            backdrop = mapBackdrop,
+                            backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
                             loading = locatingReal,
                             onClick = requestRealLocate,
                             modifier = Modifier.weight(1f)
@@ -809,7 +817,7 @@ fun LocationScreen(
                             footer = "系统底层始终以 WGS-84 注入；选择 GCJ-02 模式时界面自动完成火星坐标互转。",
                             glass = true
                         ) {
-                            GlassSegmentedTabRow(
+                            AeroSegmentedTabRow(
                                 tabs = CoordSystem.entries.map { it.label },
                                 selectedIndex = coordSystem.ordinal,
                                 onSelect = { idx ->
@@ -903,7 +911,7 @@ fun LocationScreen(
     // Persistent Glass Dialog for adding favorite
     GlassDialog(
         show = showFavDialog,
-        backdrop = backdrop,
+        backdrop = backdrop.takeIf { backgroundBlurEnabled },
         title = "收藏当前坐标",
         summary = String.format(Locale.US, "%s: %.6f, %.6f", coordSystem.label, displayPt.lat, displayPt.lng),
         onDismissRequest = { showFavDialog = false }
@@ -950,7 +958,7 @@ fun LocationScreen(
     // Persistent Glass Dialog for editing an existing favorite
     GlassDialog(
         show = editFavId != null,
-        backdrop = backdrop,
+        backdrop = backdrop.takeIf { backgroundBlurEnabled },
         title = "编辑收藏地点",
         summary = "${coordSystem.label} 坐标系 · 修改名称、坐标或海拔",
         onDismissRequest = { editFavId = null }
@@ -1051,7 +1059,7 @@ private fun QuickActionItem(
     label: String,
     icon: ImageVector,
     accent: Color,
-    backdrop: Backdrop,
+    backdrop: Backdrop?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,

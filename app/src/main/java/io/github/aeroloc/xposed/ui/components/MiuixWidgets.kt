@@ -22,8 +22,11 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassCard as MiuixGlassCard
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -64,6 +67,25 @@ fun SectionGroup(
             )
         }
     }
+}
+
+@Composable
+fun AeroSegmentedTabRow(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    backdrop: Backdrop,
+    modifier: Modifier = Modifier
+) {
+    val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
+    GlassSegmentedTabRow(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        backdrop = backdrop,
+        modifier = modifier,
+        surfaceAlpha = if (backgroundBlurEnabled) 1f else 0f
+    )
 }
 
 @Composable

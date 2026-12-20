@@ -35,6 +35,7 @@ import io.github.aeroloc.xposed.model.SpeedPreset
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
+import io.github.aeroloc.xposed.ui.components.AeroSegmentedTabRow
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.MapPickerWebView
 import io.github.aeroloc.xposed.ui.components.SectionGroup
@@ -52,7 +53,6 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddMarker
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -74,6 +74,7 @@ fun RouteScreen(
 
     val config by AeroLocRepository.config.collectAsState()
     val tileProvider by AeroLocRepository.tileProvider.collectAsState()
+    val mapFrameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsState()
     val waypoints by AeroLocRepository.waypoints.collectAsState()
     val routeSpeed by AeroLocRepository.routeSpeedMps.collectAsState()
     val loopMode by AeroLocRepository.loopMode.collectAsState()
@@ -263,6 +264,7 @@ fun RouteScreen(
                 longitudeWgs84 = config.longitude,
                 tileProvider = tileProvider,
                 isDark = isDark,
+                frameRateLimitEnabled = mapFrameRateLimitEnabled,
                 waypoints = waypoints,
                 routeMode = true,
                 onMapTapWgs84 = { lat, lng ->
@@ -281,7 +283,7 @@ fun RouteScreen(
 
         // 3. Speed & Loop Mode Controls
         SectionGroup(title = "速度与循环策略") {
-            GlassSegmentedTabRow(
+            AeroSegmentedTabRow(
                 tabs = SpeedPreset.entries.map { it.label },
                 selectedIndex = activePresetIndex.coerceAtLeast(0),
                 onSelect = { idx ->
@@ -322,7 +324,7 @@ fun RouteScreen(
                     valueRange = 0.5f..30f
                 )
             }
-            GlassSegmentedTabRow(
+            AeroSegmentedTabRow(
                 tabs = LoopMode.entries.map { it.label },
                 selectedIndex = loopMode.ordinal,
                 onSelect = { idx ->

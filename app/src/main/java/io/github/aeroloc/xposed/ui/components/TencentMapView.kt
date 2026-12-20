@@ -44,6 +44,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val MAP_SINGLE_TAP_DELAY_MS = 350L
 private const val MAP_DOUBLE_TAP_SUPPRESS_MS = 350L
+private const val MAP_FRAME_RATE_LIMITED_FPS = 60f
+// Removes the SDK's default 60fps software wait; the display/compositor vsync is the real limit.
+private const val MAP_FRAME_RATE_UNLIMITED_FPS = 1000f
 
 private class TencentMapHolder {
     var map: TencentMap? = null
@@ -53,6 +56,7 @@ private class TencentMapHolder {
     var pendingTapRunnable: Runnable? = null
     var suppressTapUntil: Long = 0L
     var gestureListener: TencentMapGestureListener? = null
+    var lastFrameRate: Float? = null
 }
 
 private fun centerProportion(mapHeightPx: Int, bottomInsetPx: Int): Float {
@@ -77,6 +81,7 @@ fun TencentMapView(
     isDark: Boolean,
     mapKey: String,
     bottomInset: Dp,
+    frameRateLimitEnabled: Boolean = false,
     onMapTapWgs84: (Double, Double) -> Unit,
     modifier: Modifier = Modifier,
     zoomController: MapZoomController? = null
@@ -109,6 +114,7 @@ fun TencentMapView(
     val latestLatWgs by rememberUpdatedState(latitudeWgs84)
     val latestLngWgs by rememberUpdatedState(longitudeWgs84)
     val latestIsDark by rememberUpdatedState(isDark)
+    val latestFrameRateLimitEnabled by rememberUpdatedState(frameRateLimitEnabled)
 
     val holder = remember { TencentMapHolder() }
     var authError by remember { mutableStateOf<String?>(null) }
@@ -120,6 +126,13 @@ fun TencentMapView(
         val options = TencentMapOptions()
             .setMapKey(mapKey)
             .setForceHttps(true)
+            .setMapFrameRate(
+                if (latestFrameRateLimitEnabled) {
+                    MAP_FRAME_RATE_LIMITED_FPS
+                } else {
+                    MAP_FRAME_RATE_UNLIMITED_FPS
+                }
+            )
             .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
                 override fun onAuthFail(code: Int, message: String?) {
                     mainHandler.post {
@@ -198,6 +211,13 @@ fun TencentMapView(
                 val map = mapView.map
                 holder.map = map
                 holder.lastDark = latestIsDark
+                val targetFrameRate = if (latestFrameRateLimitEnabled) {
+                    MAP_FRAME_RATE_LIMITED_FPS
+                } else {
+                    MAP_FRAME_RATE_UNLIMITED_FPS
+                }
+                holder.lastFrameRate = targetFrameRate
+                map.setMapFrameRate(targetFrameRate)
 
                 map.uiSettings.apply {
                     setZoomControlsEnabled(false)
@@ -295,6 +315,15 @@ fun TencentMapView(
             },
             update = {
                 val map = holder.map ?: return@AndroidView
+                val targetFrameRate = if (latestFrameRateLimitEnabled) {
+                    MAP_FRAME_RATE_LIMITED_FPS
+                } else {
+                    MAP_FRAME_RATE_UNLIMITED_FPS
+                }
+                if (holder.lastFrameRate != targetFrameRate) {
+                    holder.lastFrameRate = targetFrameRate
+                    runCatching { map.setMapFrameRate(targetFrameRate) }
+                }
                 val wgsLat = latestLatWgs
                 val wgsLng = latestLngWgs
                 val gcj = CoordTransform.wgs84ToGcj02(wgsLat, wgsLng)
