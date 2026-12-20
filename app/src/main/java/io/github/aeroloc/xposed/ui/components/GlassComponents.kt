@@ -559,7 +559,11 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
   if (typeof L === 'undefined') {
     document.getElementById('map').innerHTML = '<div class="offline-msg">当前处于离线模式，Leaflet 地图未能加载。<br/>请使用下方手动经纬度输入。</div>';
   } else {
-    var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([39.9042, 116.4074], 13);
+    var map = L.map('map', {
+      zoomControl: false,
+      attributionControl: true,
+      doubleClickZoom: false
+    }).setView([39.9042, 116.4074], 13);
     if (map.attributionControl) {
       map.attributionControl.setPrefix(false);
     }
@@ -663,12 +667,44 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
       }
     };
 
-    map.on('click', function(e) {
-      marker.setLatLng(e.latlng);
-      lastTarget = [e.latlng.lat, e.latlng.lng];
+    // Distinguish single tap (confirm position) from double tap (zoom in only).
+    var pendingClick = null;
+    var clickTimer = null;
+    var CLICK_CONFIRM_DELAY_MS = 280;
+
+    function confirmMapTap(latlng) {
+      marker.setLatLng(latlng);
+      lastTarget = [latlng.lat, latlng.lng];
       if (window.AeroLocBridge) {
-        window.AeroLocBridge.onMapTap(e.latlng.lat, e.latlng.lng, $isGcj);
+        window.AeroLocBridge.onMapTap(latlng.lat, latlng.lng, $isGcj);
       }
+    }
+
+    map.on('click', function(e) {
+      pendingClick = e.latlng;
+      if (clickTimer !== null) {
+        clearTimeout(clickTimer);
+      }
+      clickTimer = setTimeout(function() {
+        clickTimer = null;
+        var latlng = pendingClick;
+        pendingClick = null;
+        if (latlng) {
+          confirmMapTap(latlng);
+        }
+      }, CLICK_CONFIRM_DELAY_MS);
+    });
+
+    map.on('dblclick', function(e) {
+      if (e.originalEvent) {
+        L.DomEvent.preventDefault(e.originalEvent);
+      }
+      if (clickTimer !== null) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+      }
+      pendingClick = null;
+      map.zoomIn(1);
     });
 
     window.updateMarker = function(lat, lng) {
