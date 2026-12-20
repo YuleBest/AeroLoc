@@ -106,6 +106,9 @@ object AeroLocRepository {
     private val _themeColorSpec = MutableStateFlow(ThemeColorSpec.Spec2021)
     val themeColorSpec: StateFlow<ThemeColorSpec> = _themeColorSpec.asStateFlow()
 
+    private val _monospaceFontEnabled = MutableStateFlow(true)
+    val monospaceFontEnabled: StateFlow<Boolean> = _monospaceFontEnabled.asStateFlow()
+
     private val _defaultSearchProvider = MutableStateFlow(SearchProvider.TENCENT)
     val defaultSearchProvider: StateFlow<SearchProvider> = _defaultSearchProvider.asStateFlow()
 
@@ -714,6 +717,14 @@ object AeroLocRepository {
         }
     }
 
+    fun setMonospaceFontEnabled(enabled: Boolean) {
+        _monospaceFontEnabled.value = enabled
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()
+                ?.putBoolean(ConfigKeys.KEY_MONOSPACE_FONT_ENABLED, enabled)?.apply()
+        }
+    }
+
     fun setDefaultSearchProvider(provider: SearchProvider) {
         _defaultSearchProvider.value = provider
         appContext?.let {
@@ -853,6 +864,7 @@ object AeroLocRepository {
                 prefs.getString(ConfigKeys.KEY_THEME_COLOR_SPEC, ThemeColorSpec.Spec2021.name)!!
             )
         }.getOrDefault(ThemeColorSpec.Spec2021)
+        _monospaceFontEnabled.value = prefs.getBoolean(ConfigKeys.KEY_MONOSPACE_FONT_ENABLED, true)
         _defaultSearchProvider.value = runCatching {
             SearchProvider.valueOf(prefs.getString(ConfigKeys.KEY_DEFAULT_SEARCH_PROVIDER, SearchProvider.TENCENT.name)!!)
         }.getOrDefault(SearchProvider.TENCENT)

@@ -23,6 +23,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 /** Resolved dark state for the current AeroLoc theme (honours the in-app override). */
 val LocalAeroLocDark = staticCompositionLocalOf { false }
 
+/** Whether tabular/technical values should use the system monospace font. */
+val LocalAeroLocMonospace = staticCompositionLocalOf { true }
+
 /**
  * AeroLoc semantic status colors layered on top of Miuix's HyperOS-style light/dark palette.
  */
@@ -67,12 +70,40 @@ val TabularCompactStyle = TextStyle(
     lineHeight = 16.sp
 )
 
+private val MonospaceDisplayStyle = TabularDisplayStyle.copy(
+    fontFamily = FontFamily.Monospace,
+    fontFeatureSettings = null
+)
+
+private val MonospaceMonoStyle = TabularMonoStyle.copy(
+    fontFamily = FontFamily.Monospace,
+    fontFeatureSettings = null
+)
+
+private val MonospaceCompactStyle = TabularCompactStyle.copy(
+    fontFamily = FontFamily.Monospace,
+    fontFeatureSettings = null
+)
+
+@Composable
+fun tabularDisplayStyle(): TextStyle =
+    if (LocalAeroLocMonospace.current) MonospaceDisplayStyle else TabularDisplayStyle
+
+@Composable
+fun tabularMonoStyle(): TextStyle =
+    if (LocalAeroLocMonospace.current) MonospaceMonoStyle else TabularMonoStyle
+
+@Composable
+fun tabularCompactStyle(): TextStyle =
+    if (LocalAeroLocMonospace.current) MonospaceCompactStyle else TabularCompactStyle
+
 @Composable
 fun AeroLocTheme(
     darkModeOverride: Int = -1,
     monetEnabled: Boolean = false,
     paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
     colorSpec: ThemeColorSpec = ThemeColorSpec.Spec2021,
+    monospaceFont: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -113,7 +144,10 @@ fun AeroLocTheme(
     }
 
     MiuixTheme(controller = controller) {
-        CompositionLocalProvider(LocalAeroLocDark provides isDark) {
+        CompositionLocalProvider(
+            LocalAeroLocDark provides isDark,
+            LocalAeroLocMonospace provides monospaceFont
+        ) {
             content()
         }
     }

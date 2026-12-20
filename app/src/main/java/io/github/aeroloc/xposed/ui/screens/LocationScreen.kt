@@ -85,8 +85,8 @@ import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.components.TencentMapView
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
-import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
-import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
+import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
+import io.github.aeroloc.xposed.ui.theme.tabularDisplayStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
@@ -639,7 +639,7 @@ fun LocationScreen(
                             )
                             Text(
                                 text = "${config.targetPackages.size} 个目标应用",
-                                style = TabularCompactStyle,
+                                style = tabularCompactStyle(),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
                         }
@@ -664,7 +664,7 @@ fun LocationScreen(
                     ) {
                         Text(
                             text = formatCardinalCoordinates(displayPt.lat, displayPt.lng),
-                            style = TabularDisplayStyle,
+                            style = tabularDisplayStyle(),
                             color = MiuixTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -678,7 +678,7 @@ fun LocationScreen(
                                 config.accuracy,
                                 coordSystem.label
                             ),
-                            style = TabularCompactStyle,
+                            style = tabularCompactStyle(),
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
@@ -874,7 +874,7 @@ fun LocationScreen(
                                                     fav.altitude,
                                                     coordSystem.label
                                                 ),
-                                                style = TabularCompactStyle,
+                                                style = tabularCompactStyle(),
                                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                             )
                                         },

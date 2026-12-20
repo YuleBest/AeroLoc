@@ -40,6 +40,7 @@ object ConfigKeys {
     const val KEY_MONET_ENABLED = "monet_enabled"
     const val KEY_THEME_PALETTE_STYLE = "theme_palette_style"
     const val KEY_THEME_COLOR_SPEC = "theme_color_spec"
+    const val KEY_MONOSPACE_FONT_ENABLED = "monospace_font_enabled"
     const val KEY_DEFAULT_SEARCH_PROVIDER = "default_search_provider"
     const val KEY_AMAP_API_KEY = "amap_api_key"
     const val KEY_TENCENT_API_KEY = "tencent_api_key"

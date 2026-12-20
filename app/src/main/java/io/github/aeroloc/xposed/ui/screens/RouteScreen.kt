@@ -41,9 +41,9 @@ import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
-import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
-import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
-import io.github.aeroloc.xposed.ui.theme.TabularMonoStyle
+import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
+import io.github.aeroloc.xposed.ui.theme.tabularDisplayStyle
+import io.github.aeroloc.xposed.ui.theme.tabularMonoStyle
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -131,7 +131,7 @@ fun RouteScreen(
                 )
                 Text(
                     text = String.format(Locale.US, "总长 %.0f m", totalMeters),
-                    style = TabularCompactStyle,
+                    style = tabularCompactStyle(),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
@@ -145,18 +145,18 @@ fun RouteScreen(
                 Column {
                     Text(
                         text = String.format(Locale.US, "%.1f m/s", speedDraft),
-                        style = TabularDisplayStyle,
+                        style = tabularDisplayStyle(),
                         color = MiuixTheme.colorScheme.onSurface
                     )
                     Text(
                         text = String.format(Locale.US, "%.1f km/h · %s", speedDraft * 3.6f, loopMode.label),
-                        style = TabularCompactStyle,
+                        style = tabularCompactStyle(),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
                 Text(
                     text = "${(routeState.progress * 100).toInt()}%",
-                    style = TabularMonoStyle,
+                    style = tabularMonoStyle(),
                     color = MiuixTheme.colorScheme.primary
                 )
             }
@@ -307,7 +307,7 @@ fun RouteScreen(
                     )
                     Text(
                         text = String.format(Locale.US, "%.1f m/s (%.1f km/h)", speedDraft, speedDraft * 3.6f),
-                        style = TabularCompactStyle,
+                        style = tabularCompactStyle(),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
@@ -357,7 +357,7 @@ fun RouteScreen(
                         summaryContent = {
                             Text(
                                 String.format(Locale.US, "%.6f, %.6f", wp.latitude, wp.longitude),
-                                style = TabularCompactStyle,
+                                style = tabularCompactStyle(),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
                         },
@@ -409,7 +409,7 @@ fun RouteScreen(
                     )
                     Text(
                         text = "${(opacityDraft * 100).toInt()}%",
-                        style = TabularCompactStyle,
+                        style = tabularCompactStyle(),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
@@ -435,7 +435,7 @@ fun RouteScreen(
                     )
                     Text(
                         text = "${sizeDraft.toInt()} dp",
-                        style = TabularCompactStyle,
+                        style = tabularCompactStyle(),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }

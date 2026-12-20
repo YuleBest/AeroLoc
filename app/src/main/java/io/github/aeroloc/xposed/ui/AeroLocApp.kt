@@ -27,13 +27,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.ui.components.AeroLocBottomBar
 import io.github.aeroloc.xposed.ui.components.AeroLocTab
 import io.github.aeroloc.xposed.ui.components.AtmosphericBackground
+import io.github.aeroloc.xposed.ui.navigation.AppRoute
 import io.github.aeroloc.xposed.ui.screens.AppsScreen
 import io.github.aeroloc.xposed.ui.screens.LocationScreen
 import io.github.aeroloc.xposed.ui.screens.RouteScreen
+import io.github.aeroloc.xposed.ui.screens.SettingsAboutScreen
+import io.github.aeroloc.xposed.ui.screens.SettingsApiKeyScreen
+import io.github.aeroloc.xposed.ui.screens.SettingsAppearanceScreen
+import io.github.aeroloc.xposed.ui.screens.SettingsEngineScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
 import kotlinx.coroutines.Job
@@ -45,6 +51,11 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
@@ -107,6 +118,7 @@ fun AeroLocApp() {
     val monetEnabled by AeroLocRepository.monetEnabled.collectAsState()
     val themePaletteStyle by AeroLocRepository.themePaletteStyle.collectAsState()
     val themeColorSpec by AeroLocRepository.themeColorSpec.collectAsState()
+    val monospaceFontEnabled by AeroLocRepository.monospaceFontEnabled.collectAsState()
     var selectedTab by rememberSaveable { mutableStateOf(AeroLocTab.LOCATION) }
     // Keep every visited tab composed so scroll positions, maps, search state and
     // the installed-app list are preserved across tab switches (no reload on return).
@@ -130,6 +142,12 @@ fun AeroLocApp() {
             }
         }
     }
+    val rootBackStack = rememberNavBackStack<AppRoute>(AppRoute.Main)
+    val navigateBack: () -> Unit = {
+        if (rootBackStack.size > 1) {
+            rootBackStack.removeAt(rootBackStack.lastIndex)
+        }
+    }
 
     // Always guard Toast execution onto the Main Looper
     val showMessage: (String) -> Unit = remember(context) {
@@ -148,7 +166,8 @@ fun AeroLocApp() {
         darkModeOverride = darkModeOverride,
         monetEnabled = monetEnabled,
         paletteStyle = themePaletteStyle,
-        colorSpec = themeColorSpec
+        colorSpec = themeColorSpec,
+        monospaceFont = monospaceFontEnabled
     ) {
         val pageBackground = MiuixTheme.colorScheme.surface
         val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
@@ -161,102 +180,166 @@ fun AeroLocApp() {
                 .background(pageBackground)
                 .imePadding()
         ) {
-            Scaffold(
-                containerColor = pageBackground,
-                bottomBar = {
-                    AeroLocBottomBar(
-                        selectedTab = selectedTab,
-                        onSelectTab = selectTab,
-                        backdrop = backdrop
-                    )
-                }
-            ) { outerPadding ->
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
-                    beyondViewportPageCount = 3,
-                    userScrollEnabled = false
-                ) { page ->
-                    val tab = AeroLocTab.entries[page]
-                    if (tab !in visitedTabs) {
-                        Box(modifier = Modifier.fillMaxSize().background(pageBackground))
-                    } else {
-                        val active = tab == selectedTab
-                        val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(if (active) Modifier.layerBackdrop(backdrop) else Modifier)
-                        ) {
-                            if (tab == AeroLocTab.LOCATION) {
-                                AtmosphericBackground(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .layerBackdrop(pageBackdrop)
-                                ) {
-                                    LocationScreen(
-                                        contentPadding = outerPadding,
-                                        backdrop = pageBackdrop,
-                                        onShowMessage = showMessage
+            NavDisplay(
+                backStack = rootBackStack,
+                modifier = Modifier.fillMaxSize(),
+                onBack = navigateBack,
+                transition = NavTransitions.MiuixDefault,
+                effects = NavDisplayEffects(
+                    cornerClipRadius = rememberNavSystemCornerRadius(),
+                    blockInputDuringTransition = true
+                )
+            ) {
+                entry<AppRoute.Main> {
+                    val mainActive = rootBackStack.lastOrNull() == AppRoute.Main
+                    Scaffold(
+                        containerColor = pageBackground,
+                        bottomBar = {
+                            Box {
+                                AeroLocBottomBar(
+                                    selectedTab = selectedTab,
+                                    onSelectTab = { tab ->
+                                        if (rootBackStack.lastOrNull() == AppRoute.Main) {
+                                            selectTab(tab)
+                                        }
+                                    },
+                                    backdrop = backdrop
+                                )
+                                if (!mainActive) {
+                                    // The bottom navigation sits below secondary pages and must not
+                                    // receive touches while a secondary page is on top.
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .pointerInput(Unit) {
+                                                awaitPointerEventScope {
+                                                    while (true) {
+                                                        awaitPointerEvent(PointerEventPass.Initial)
+                                                            .changes
+                                                            .forEach { it.consume() }
+                                                    }
+                                                }
+                                            }
                                     )
                                 }
-                            } else if (tab == AeroLocTab.SETTINGS) {
-                                SettingsScreen(
-                                    outerPadding = outerPadding,
-                                    onShowMessage = showMessage
-                                )
-                            } else {
-                                val scrollBehavior = when (tab) {
-                                    AeroLocTab.ROUTE -> routeScrollBehavior
-                                    else -> appsScrollBehavior
-                                }
-                                TabPageScaffold(
-                                    title = tab.topBarTitle(),
-                                    backdrop = pageBackdrop,
-                                    scrollBehavior = scrollBehavior,
-                                    outerPadding = outerPadding
-                                ) { pagePadding ->
-                                    AtmosphericBackground(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .layerBackdrop(pageBackdrop)
-                                    ) {
-                                        when (tab) {
-                                            AeroLocTab.ROUTE -> RouteScreen(
-                                                contentPadding = pagePadding,
-                                                backdrop = pageBackdrop,
-                                                scrollBehavior = routeScrollBehavior,
-                                                onShowMessage = showMessage
-                                            )
-                                            AeroLocTab.APPS -> AppsScreen(
-                                                contentPadding = pagePadding,
-                                                backdrop = pageBackdrop,
-                                                scrollBehavior = appsScrollBehavior,
-                                                onShowMessage = showMessage
-                                            )
-                                            else -> Unit
-                                        }
-                                    }
-                                }
                             }
-                            if (!active) {
-                                // Inactive tabs stay alive in the pager, but must not receive touches.
+                        }
+                    ) { outerPadding ->
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            beyondViewportPageCount = 3,
+                            userScrollEnabled = false
+                        ) { page ->
+                            val tab = AeroLocTab.entries[page]
+                            if (tab !in visitedTabs) {
+                                Box(modifier = Modifier.fillMaxSize().background(pageBackground))
+                            } else {
+                                val active = tab == selectedTab
+                                val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .pointerInput(Unit) {
-                                            awaitPointerEventScope {
-                                                while (true) {
-                                                    awaitPointerEvent(PointerEventPass.Initial)
-                                                        .changes
-                                                        .forEach { it.consume() }
+                                        .then(if (active) Modifier.layerBackdrop(backdrop) else Modifier)
+                                ) {
+                                    if (tab == AeroLocTab.LOCATION) {
+                                        AtmosphericBackground(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .layerBackdrop(pageBackdrop)
+                                        ) {
+                                            LocationScreen(
+                                                contentPadding = outerPadding,
+                                                backdrop = pageBackdrop,
+                                                onShowMessage = showMessage
+                                            )
+                                        }
+                                    } else if (tab == AeroLocTab.SETTINGS) {
+                                        SettingsScreen(
+                                            outerPadding = outerPadding,
+                                            onNavigate = { route ->
+                                                if (route !in rootBackStack) rootBackStack.add(route)
+                                            }
+                                        )
+                                    } else {
+                                        val scrollBehavior = when (tab) {
+                                            AeroLocTab.ROUTE -> routeScrollBehavior
+                                            else -> appsScrollBehavior
+                                        }
+                                        TabPageScaffold(
+                                            title = tab.topBarTitle(),
+                                            backdrop = pageBackdrop,
+                                            scrollBehavior = scrollBehavior,
+                                            outerPadding = outerPadding
+                                        ) { pagePadding ->
+                                            AtmosphericBackground(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .layerBackdrop(pageBackdrop)
+                                            ) {
+                                                when (tab) {
+                                                    AeroLocTab.ROUTE -> RouteScreen(
+                                                        contentPadding = pagePadding,
+                                                        backdrop = pageBackdrop,
+                                                        scrollBehavior = routeScrollBehavior,
+                                                        onShowMessage = showMessage
+                                                    )
+                                                    AeroLocTab.APPS -> AppsScreen(
+                                                        contentPadding = pagePadding,
+                                                        backdrop = pageBackdrop,
+                                                        scrollBehavior = appsScrollBehavior,
+                                                        onShowMessage = showMessage
+                                                    )
+                                                    else -> Unit
                                                 }
                                             }
                                         }
-                                )
+                                    }
+                                    if (!active) {
+                                        // Inactive tabs stay alive in the pager, but must not receive touches.
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .pointerInput(Unit) {
+                                                    awaitPointerEventScope {
+                                                        while (true) {
+                                                            awaitPointerEvent(PointerEventPass.Initial)
+                                                                .changes
+                                                                .forEach { it.consume() }
+                                                        }
+                                                    }
+                                                }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
+                }
+                entry<AppRoute.SettingsEngine> {
+                    SettingsEngineScreen(
+                        outerPadding = PaddingValues(0.dp),
+                        onBack = navigateBack,
+                        onShowMessage = showMessage
+                    )
+                }
+                entry<AppRoute.SettingsAppearance> {
+                    SettingsAppearanceScreen(
+                        outerPadding = PaddingValues(0.dp),
+                        onBack = navigateBack
+                    )
+                }
+                entry<AppRoute.SettingsApiKey> {
+                    SettingsApiKeyScreen(
+                        outerPadding = PaddingValues(0.dp),
+                        onBack = navigateBack
+                    )
+                }
+                entry<AppRoute.SettingsAbout> {
+                    SettingsAboutScreen(
+                        outerPadding = PaddingValues(0.dp),
+                        onBack = navigateBack
+                    )
                 }
             }
         }

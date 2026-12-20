@@ -42,7 +42,7 @@ import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroTextField
 import io.github.aeroloc.xposed.ui.components.GroupedCardSegment
 import io.github.aeroloc.xposed.ui.components.SectionGroup
-import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
+import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
@@ -261,7 +261,7 @@ fun AppsScreen(
                                             override.latitude,
                                             override.longitude
                                         ),
-                                        style = TabularCompactStyle,
+                                        style = tabularCompactStyle(),
                                         color = MiuixTheme.colorScheme.primary
                                     )
                                 }

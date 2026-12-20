@@ -76,6 +76,7 @@ fun AeroListItem(
     summaryColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
     val titleColors = BasicComponentDefaults.titleColor(color = titleColor)
@@ -95,12 +96,14 @@ fun AeroListItem(
             titleColor = titleColors,
             summary = summary,
             summaryColor = summaryColors,
+            startAction = leading,
             endActions = trailing,
             modifier = effectiveModifier,
             onClick = effectiveOnClick
         )
     } else {
         BasicComponent(
+            startAction = leading,
             endActions = trailing,
             modifier = effectiveModifier,
             onClick = effectiveOnClick

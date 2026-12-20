@@ -22,8 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -40,10 +42,10 @@ import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.SelectionDropdown
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
+import io.github.aeroloc.xposed.ui.navigation.AppRoute
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
-import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
-import kotlinx.serialization.Serializable
+import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -58,36 +60,41 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Activity
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Cycle
+import top.yukonga.miuix.kmp.icon.symbol.Data
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.Feedback1
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Key
+import top.yukonga.miuix.kmp.icon.symbol.Keyboard
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.MapAlbum
+import top.yukonga.miuix.kmp.icon.symbol.Pin
+import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
-import top.yukonga.miuix.kmp.nav.core.NavDisplay
-import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
-import top.yukonga.miuix.kmp.nav.core.NavKey
-import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
-import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
-import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import top.yukonga.miuix.kmp.icon.symbol.Router
+import top.yukonga.miuix.kmp.icon.symbol.Satellite
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Wallpaper
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
-@Serializable
-sealed interface SettingsRoute : NavKey {
-    @Serializable
-    data object Root : SettingsRoute
-
-    @Serializable
-    data object Engine : SettingsRoute
-
-    @Serializable
-    data object Appearance : SettingsRoute
-
-    @Serializable
-    data object ApiKey : SettingsRoute
-}
+private const val PROJECT_GITHUB_URL = "https://github.com/YuleBest/AeroLoc"
+private const val PROJECT_ISSUES_URL = "https://github.com/YuleBest/AeroLoc/issues"
+private const val UPSTREAM_GITHUB_URL = "https://github.com/Tomorisuki2333/AeroLoc"
+private const val MIUIX_GITHUB_URL = "https://github.com/compose-miuix-ui/miuix"
+private const val LIBXPOSED_GITHUB_URL = "https://github.com/libxposed/api"
+private const val LEAFLET_URL = "https://leafletjs.com/"
 
 private fun Modifier.settingsPage(
     contentPadding: PaddingValues,
@@ -101,6 +108,18 @@ private fun Modifier.settingsPage(
     .padding(top = 8.dp, bottom = 20.dp)
 
 @Composable
+private fun SettingsItemIcon(symbol: VariableSymbol) {
+    Icon(
+        imageVector = remember(symbol) { symbol.toImageVector() },
+        contentDescription = null,
+        modifier = Modifier
+            .padding(end = 12.dp)
+            .size(22.dp),
+        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    )
+}
+
+@Composable
 private fun SettingsRoutePage(
     title: String,
     outerPadding: PaddingValues,
@@ -110,8 +129,21 @@ private fun SettingsRoutePage(
     val pageBackground = MiuixTheme.colorScheme.surface
     val routeBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollBehavior = MiuixScrollBehavior()
+    val barrierModifier = if (onBack != null) {
+        Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Final)
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(barrierModifier),
         containerColor = pageBackground,
         topBar = {
             if (onBack != null) {
@@ -178,74 +210,89 @@ private fun SettingsRoutePage(
 @Composable
 fun SettingsScreen(
     outerPadding: PaddingValues,
+    onNavigate: (AppRoute) -> Unit
+) {
+    SettingsRoutePage(
+        title = "设置",
+        outerPadding = outerPadding
+    ) { pagePadding, _, scrollBehavior ->
+        SettingsRootPage(
+            contentPadding = pagePadding,
+            scrollBehavior = scrollBehavior,
+            onNavigate = onNavigate
+        )
+    }
+}
+
+@Composable
+fun SettingsEngineScreen(
+    outerPadding: PaddingValues,
+    onBack: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
-    val backStack = rememberNavBackStack<SettingsRoute>(SettingsRoute.Root)
-    val navigateBack: () -> Unit = {
-        if (backStack.size > 1) {
-            backStack.removeAt(backStack.lastIndex)
-        }
+    SettingsRoutePage(
+        title = "引擎",
+        outerPadding = outerPadding,
+        onBack = onBack
+    ) { pagePadding, _, scrollBehavior ->
+        EngineDetailPage(
+            contentPadding = pagePadding,
+            scrollBehavior = scrollBehavior,
+            onShowMessage = onShowMessage
+        )
     }
-    NavDisplay(
-        backStack = backStack,
-        modifier = Modifier.fillMaxSize(),
-        onBack = navigateBack,
-        transition = NavTransitions.MiuixDefault,
-        effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius())
-    ) {
-        entry<SettingsRoute.Root> {
-            SettingsRoutePage(
-                title = "设置",
-                outerPadding = outerPadding
-            ) { pagePadding, _, scrollBehavior ->
-                SettingsRootPage(
-                    contentPadding = pagePadding,
-                    scrollBehavior = scrollBehavior,
-                    onNavigate = { route ->
-                        if (route !in backStack) backStack.add(route)
-                    }
-                )
-            }
-        }
-        entry<SettingsRoute.Engine> {
-            SettingsRoutePage(
-                title = "引擎",
-                outerPadding = outerPadding,
-                onBack = navigateBack
-            ) { pagePadding, _, scrollBehavior ->
-                EngineDetailPage(
-                    contentPadding = pagePadding,
-                    scrollBehavior = scrollBehavior,
-                    onShowMessage = onShowMessage
-                )
-            }
-        }
-        entry<SettingsRoute.Appearance> {
-            SettingsRoutePage(
-                title = "外观",
-                outerPadding = outerPadding,
-                onBack = navigateBack
-            ) { pagePadding, routeBackdrop, scrollBehavior ->
-                AppearancePage(
-                    contentPadding = pagePadding,
-                    backdrop = routeBackdrop,
-                    scrollBehavior = scrollBehavior
-                )
-            }
-        }
-        entry<SettingsRoute.ApiKey> {
-            SettingsRoutePage(
-                title = "API Key",
-                outerPadding = outerPadding,
-                onBack = navigateBack
-            ) { pagePadding, routeBackdrop, scrollBehavior ->
-                ApiKeyPage(
-                    contentPadding = pagePadding,
-                    backdrop = routeBackdrop,
-                    scrollBehavior = scrollBehavior
-                )
-            }
-        }
+}
+
+@Composable
+fun SettingsAppearanceScreen(
+    outerPadding: PaddingValues,
+    onBack: () -> Unit
+) {
+    SettingsRoutePage(
+        title = "外观",
+        outerPadding = outerPadding,
+        onBack = onBack
+    ) { pagePadding, routeBackdrop, scrollBehavior ->
+        AppearancePage(
+            contentPadding = pagePadding,
+            backdrop = routeBackdrop,
+            scrollBehavior = scrollBehavior
+        )
+    }
+}
+
+@Composable
+fun SettingsApiKeyScreen(
+    outerPadding: PaddingValues,
+    onBack: () -> Unit
+) {
+    SettingsRoutePage(
+        title = "API Key",
+        outerPadding = outerPadding,
+        onBack = onBack
+    ) { pagePadding, routeBackdrop, scrollBehavior ->
+        ApiKeyPage(
+            contentPadding = pagePadding,
+            backdrop = routeBackdrop,
+            scrollBehavior = scrollBehavior
+        )
+    }
+}
+
+@Composable
+fun SettingsAboutScreen(
+    outerPadding: PaddingValues,
+    onBack: () -> Unit
+) {
+    SettingsRoutePage(
+        title = "关于",
+        outerPadding = outerPadding,
+        onBack = onBack
+    ) { pagePadding, _, scrollBehavior ->
+        AboutPage(
+            contentPadding = pagePadding,
+            scrollBehavior = scrollBehavior
+        )
     }
 }
 
@@ -253,7 +300,7 @@ fun SettingsScreen(
 private fun SettingsRootPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior,
-    onNavigate: (SettingsRoute) -> Unit
+    onNavigate: (AppRoute) -> Unit
 ) {
     val config by AeroLocRepository.config.collectAsState()
     val scrollState = rememberScrollState()
@@ -273,7 +320,8 @@ private fun SettingsRootPage(
                 checked = config.blockCellInfo,
                 onCheckedChange = { checked ->
                     AeroLocRepository.updateConfig { it.copy(blockCellInfo = checked) }
-                }
+                },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Router) }
             )
             SwitchPreference(
                 title = "Wi-Fi 扫描与连接过滤",
@@ -281,7 +329,8 @@ private fun SettingsRootPage(
                 checked = config.blockWifiScan,
                 onCheckedChange = { checked ->
                     AeroLocRepository.updateConfig { it.copy(blockWifiScan = checked) }
-                }
+                },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Wlan) }
             )
             SwitchPreference(
                 title = "GNSS / NMEA / 卫星状态过滤",
@@ -289,7 +338,8 @@ private fun SettingsRootPage(
                 checked = config.blockNmea,
                 onCheckedChange = { checked ->
                     AeroLocRepository.updateConfig { it.copy(blockNmea = checked) }
-                }
+                },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Satellite) }
             )
             SwitchPreference(
                 title = "拟真 GNSS 微扰动",
@@ -297,7 +347,8 @@ private fun SettingsRootPage(
                 checked = config.jitterEnabled,
                 onCheckedChange = { checked ->
                     AeroLocRepository.updateConfig { it.copy(jitterEnabled = checked) }
-                }
+                },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Activity) }
             )
             SwitchPreference(
                 title = "融合定位穿透 (GMS / 系统 NLP)",
@@ -305,7 +356,8 @@ private fun SettingsRootPage(
                 checked = config.spoofSystemNlp,
                 onCheckedChange = { checked ->
                     AeroLocRepository.updateConfig { it.copy(spoofSystemNlp = checked) }
-                }
+                },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Data) }
             )
         }
 
@@ -319,7 +371,8 @@ private fun SettingsRootPage(
             ArrowPreference(
                 title = "引擎",
                 summary = "XposedService 状态、运行中的 Hook 进程、热重载与生效作用域",
-                onClick = { onNavigate(SettingsRoute.Engine) }
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Processor) },
+                onClick = { onNavigate(AppRoute.SettingsEngine) }
             )
         }
 
@@ -332,7 +385,8 @@ private fun SettingsRootPage(
             ArrowPreference(
                 title = "外观",
                 summary = "主题模式、Monet 动态取色、调色板风格与颜色规范",
-                onClick = { onNavigate(SettingsRoute.Appearance) }
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Theme) },
+                onClick = { onNavigate(AppRoute.SettingsAppearance) }
             )
         }
 
@@ -345,7 +399,22 @@ private fun SettingsRootPage(
             ArrowPreference(
                 title = "API Key",
                 summary = "地图图源、默认搜索源与高德 / 腾讯自定义 Key",
-                onClick = { onNavigate(SettingsRoute.ApiKey) }
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Key) },
+                onClick = { onNavigate(AppRoute.SettingsApiKey) }
+            )
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            insideMargin = PaddingValues(0.dp)
+        ) {
+            ArrowPreference(
+                title = "关于",
+                summary = "版本信息、致谢与项目链接",
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Info) },
+                onClick = { onNavigate(AppRoute.SettingsAbout) }
             )
         }
     }
@@ -388,7 +457,7 @@ private fun EngineDetailPage(
                 )
                 Text(
                     text = "SELinux ${status.selinuxStatus}",
-                    style = TabularCompactStyle,
+                    style = tabularCompactStyle(),
                     color = if (status.selinuxStatus.startsWith("Enforcing")) {
                         AtmosphericTokens.statusSuccess(isDark)
                     } else {
@@ -410,7 +479,7 @@ private fun EngineDetailPage(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · 远程配置 ${if (status.hasRemoteCap) "就绪" else "未知"}",
-                style = TabularCompactStyle,
+                style = tabularCompactStyle(),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
 
@@ -499,13 +568,15 @@ private fun EngineDetailPage(
             if (status.runningTargets.isEmpty()) {
                 AeroListItem(
                     title = "暂无活跃的框架进程",
-                    summary = "激活模块并重启系统后，此处将显示 system 与 com.android.phone。"
+                    summary = "激活模块并重启系统后，此处将显示 system 与 com.android.phone。",
+                    leading = { SettingsItemIcon(MiuixIcons.Symbol.Info) }
                 )
             } else {
                 status.runningTargets.forEach { target ->
                     AeroListItem(
                         title = target.processName,
                         titleColor = MiuixTheme.colorScheme.onSurface,
+                        leading = { SettingsItemIcon(MiuixIcons.Symbol.Processor) },
                         trailing = {
                             AeroSecondaryButton(
                                 onClick = {
@@ -527,7 +598,8 @@ private fun EngineDetailPage(
             AeroListItem(
                 title = "当前生效作用域",
                 summary = if (status.scope.isEmpty()) "未获取到作用域" else status.scope.joinToString(", "),
-                summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                leading = { SettingsItemIcon(MiuixIcons.Symbol.Pin) }
             )
         }
     }
@@ -561,6 +633,7 @@ private fun AppearancePage(
     val monetEnabled by AeroLocRepository.monetEnabled.collectAsState()
     val paletteStyle by AeroLocRepository.themePaletteStyle.collectAsState()
     val colorSpec by AeroLocRepository.themeColorSpec.collectAsState()
+    val monospaceEnabled by AeroLocRepository.monospaceFontEnabled.collectAsState()
     val scrollState = rememberScrollState()
 
     Column(
@@ -573,22 +646,28 @@ private fun AppearancePage(
                 1 -> 2
                 else -> 0
             }
-            GlassSegmentedTabRow(
-                tabs = listOf("跟随系统", "浅色", "深色"),
-                selectedIndex = selectedIdx,
-                onSelect = { idx ->
-                    val mode = when (idx) {
-                        1 -> 0
-                        2 -> 1
-                        else -> -1
-                    }
-                    AeroLocRepository.setDarkModeOverride(mode)
-                },
-                backdrop = backdrop,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SettingsItemIcon(MiuixIcons.Symbol.Theme)
+                GlassSegmentedTabRow(
+                    tabs = listOf("跟随系统", "浅色", "深色"),
+                    selectedIndex = selectedIdx,
+                    onSelect = { idx ->
+                        val mode = when (idx) {
+                            1 -> 0
+                            2 -> 1
+                            else -> -1
+                        }
+                        AeroLocRepository.setDarkModeOverride(mode)
+                    },
+                    backdrop = backdrop,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         SectionGroup(
@@ -599,7 +678,8 @@ private fun AppearancePage(
                 title = "Monet 动态取色",
                 summary = "根据系统壁纸动态生成主题配色",
                 checked = monetEnabled,
-                onCheckedChange = { AeroLocRepository.setMonetEnabled(it) }
+                onCheckedChange = { AeroLocRepository.setMonetEnabled(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Wallpaper) }
             )
         }
 
@@ -615,6 +695,7 @@ private fun AppearancePage(
                 selected = paletteStyle,
                 optionLabel = { paletteStyleLabel(it) },
                 onSelect = { AeroLocRepository.setThemePaletteStyle(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Theme) },
                 backdrop = backdrop
             )
             SelectionDropdown(
@@ -625,7 +706,18 @@ private fun AppearancePage(
                 selected = colorSpec,
                 optionLabel = { colorSpecLabel(it) },
                 onSelect = { AeroLocRepository.setThemeColorSpec(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Tune) },
                 backdrop = backdrop
+            )
+        }
+
+        SectionGroup(title = "字体") {
+            SwitchPreference(
+                title = "使用等宽字体",
+                summary = "在坐标、速度、进度、版本与包名等数字/技术信息处使用系统等宽字体",
+                checked = monospaceEnabled,
+                onCheckedChange = { AeroLocRepository.setMonospaceFontEnabled(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Keyboard) }
             )
         }
     }
@@ -664,6 +756,7 @@ private fun ApiKeyPage(
                 selected = tileProvider,
                 optionLabel = { it.label },
                 onSelect = { AeroLocRepository.setTileProvider(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.MapAlbum) },
                 backdrop = backdrop
             )
             SelectionDropdown(
@@ -673,6 +766,7 @@ private fun ApiKeyPage(
                 selected = defaultSearchProvider,
                 optionLabel = { it.label },
                 onSelect = { AeroLocRepository.setDefaultSearchProvider(it) },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Search) },
                 backdrop = backdrop
             )
         }
@@ -681,13 +775,15 @@ private fun ApiKeyPage(
             title = "自定义 API Key",
             footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。"
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                SettingsItemIcon(MiuixIcons.Symbol.Key)
                 AeroTextField(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     value = amapKeyDraft,
                     onValueChange = { value ->
                         amapKeyDraft = value
@@ -696,13 +792,15 @@ private fun ApiKeyPage(
                     label = "高德地图 Key"
                 )
             }
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                SettingsItemIcon(MiuixIcons.Symbol.Key)
                 AeroTextField(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     value = tencentKeyDraft,
                     onValueChange = { value ->
                         tencentKeyDraft = value
@@ -711,13 +809,15 @@ private fun ApiKeyPage(
                     label = "腾讯地图搜索 Key"
                 )
             }
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                SettingsItemIcon(MiuixIcons.Symbol.Key)
                 AeroTextField(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     value = tencentSdkKeyDraft,
                     onValueChange = { value ->
                         tencentSdkKeyDraft = value
@@ -726,6 +826,70 @@ private fun ApiKeyPage(
                     label = "腾讯地图 SDK Key（留空用瓦片）"
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AboutPage(
+    contentPadding: PaddingValues,
+    scrollBehavior: ScrollBehavior
+) {
+    val uriHandler = LocalUriHandler.current
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = Modifier.settingsPage(contentPadding, scrollBehavior, scrollState),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SectionGroup(title = "版本") {
+            AeroListItem(
+                title = "版本",
+                summary = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                leading = { SettingsItemIcon(MiuixIcons.Symbol.Info) }
+            )
+        }
+
+        SectionGroup(title = "致谢") {
+            ArrowPreference(
+                title = "上游 GitHub 仓库",
+                summary = "Tomorisuki2333/AeroLoc",
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Link) },
+                onClick = { uriHandler.openUri(UPSTREAM_GITHUB_URL) }
+            )
+            ArrowPreference(
+                title = "Miuix",
+                summary = "HyperOS 风格 Compose UI、玻璃模糊与导航组件",
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Favorites) },
+                onClick = { uriHandler.openUri(MIUIX_GITHUB_URL) }
+            )
+            ArrowPreference(
+                title = "libxposed API 102",
+                summary = "现代 Xposed API 与热重载基础设施",
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Processor) },
+                onClick = { uriHandler.openUri(LIBXPOSED_GITHUB_URL) }
+            )
+            ArrowPreference(
+                title = "Leaflet / OpenStreetMap",
+                summary = "内置地图组件与开放地图数据",
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.MapAlbum) },
+                onClick = { uriHandler.openUri(LEAFLET_URL) }
+            )
+        }
+
+        SectionGroup(title = "项目链接") {
+            ArrowPreference(
+                title = "问题反馈",
+                summary = "在 GitHub Issues 中反馈问题",
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Feedback1) },
+                onClick = { uriHandler.openUri(PROJECT_ISSUES_URL) }
+            )
+            ArrowPreference(
+                title = "源代码",
+                summary = "YuleBest/AeroLoc",
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Link) },
+                onClick = { uriHandler.openUri(PROJECT_GITHUB_URL) }
+            )
         }
     }
 }

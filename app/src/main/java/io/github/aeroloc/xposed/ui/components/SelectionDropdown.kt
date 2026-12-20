@@ -15,6 +15,7 @@ fun <T> SelectionDropdown(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
+    startAction: (@Composable () -> Unit)? = null,
     backdrop: Backdrop? = null
 ) {
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
@@ -29,6 +30,7 @@ fun <T> SelectionDropdown(
                 options.getOrNull(index)?.let(onSelect)
             },
             backdrop = backdrop,
+            startAction = startAction,
             modifier = modifier
         )
     } else {
@@ -40,6 +42,7 @@ fun <T> SelectionDropdown(
             onSelectedIndexChange = { index ->
                 options.getOrNull(index)?.let(onSelect)
             },
+            startAction = startAction,
             modifier = modifier
         )
     }
