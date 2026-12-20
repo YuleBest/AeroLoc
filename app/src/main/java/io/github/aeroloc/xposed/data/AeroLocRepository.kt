@@ -18,6 +18,8 @@ import io.github.aeroloc.xposed.model.RouteWaypoint
 import io.github.aeroloc.xposed.model.SearchProvider
 import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.model.XposedEngineStatus
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.HotReloadResult
 import io.github.libxposed.service.XposedService
@@ -94,6 +96,15 @@ object AeroLocRepository {
 
     private val _darkModeOverride = MutableStateFlow(-1)
     val darkModeOverride: StateFlow<Int> = _darkModeOverride.asStateFlow()
+
+    private val _monetEnabled = MutableStateFlow(false)
+    val monetEnabled: StateFlow<Boolean> = _monetEnabled.asStateFlow()
+
+    private val _themePaletteStyle = MutableStateFlow(ThemePaletteStyle.TonalSpot)
+    val themePaletteStyle: StateFlow<ThemePaletteStyle> = _themePaletteStyle.asStateFlow()
+
+    private val _themeColorSpec = MutableStateFlow(ThemeColorSpec.Spec2021)
+    val themeColorSpec: StateFlow<ThemeColorSpec> = _themeColorSpec.asStateFlow()
 
     private val _defaultSearchProvider = MutableStateFlow(SearchProvider.TENCENT)
     val defaultSearchProvider: StateFlow<SearchProvider> = _defaultSearchProvider.asStateFlow()
@@ -682,6 +693,27 @@ object AeroLocRepository {
         appContext?.let { getLocalUiPrefs(it)?.edit()?.putInt(ConfigKeys.KEY_DARK_MODE_OVERRIDE, mode)?.apply() }
     }
 
+    fun setMonetEnabled(enabled: Boolean) {
+        _monetEnabled.value = enabled
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()?.putBoolean(ConfigKeys.KEY_MONET_ENABLED, enabled)?.apply()
+        }
+    }
+
+    fun setThemePaletteStyle(style: ThemePaletteStyle) {
+        _themePaletteStyle.value = style
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()?.putString(ConfigKeys.KEY_THEME_PALETTE_STYLE, style.name)?.apply()
+        }
+    }
+
+    fun setThemeColorSpec(spec: ThemeColorSpec) {
+        _themeColorSpec.value = spec
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()?.putString(ConfigKeys.KEY_THEME_COLOR_SPEC, spec.name)?.apply()
+        }
+    }
+
     fun setDefaultSearchProvider(provider: SearchProvider) {
         _defaultSearchProvider.value = provider
         appContext?.let {
@@ -810,6 +842,17 @@ object AeroLocRepository {
         _joystickSizeDp.value = prefs.getFloat(ConfigKeys.KEY_JOYSTICK_SIZE, 148f)
             .let { if (it.isFinite()) it.coerceIn(112f, 200f) else 148f }
         _darkModeOverride.value = prefs.getInt(ConfigKeys.KEY_DARK_MODE_OVERRIDE, -1)
+        _monetEnabled.value = prefs.getBoolean(ConfigKeys.KEY_MONET_ENABLED, false)
+        _themePaletteStyle.value = runCatching {
+            ThemePaletteStyle.valueOf(
+                prefs.getString(ConfigKeys.KEY_THEME_PALETTE_STYLE, ThemePaletteStyle.TonalSpot.name)!!
+            )
+        }.getOrDefault(ThemePaletteStyle.TonalSpot)
+        _themeColorSpec.value = runCatching {
+            ThemeColorSpec.valueOf(
+                prefs.getString(ConfigKeys.KEY_THEME_COLOR_SPEC, ThemeColorSpec.Spec2021.name)!!
+            )
+        }.getOrDefault(ThemeColorSpec.Spec2021)
         _defaultSearchProvider.value = runCatching {
             SearchProvider.valueOf(prefs.getString(ConfigKeys.KEY_DEFAULT_SEARCH_PROVIDER, SearchProvider.TENCENT.name)!!)
         }.getOrDefault(SearchProvider.TENCENT)

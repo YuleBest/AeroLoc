@@ -12,7 +12,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppData
 import top.yukonga.miuix.kmp.icon.symbol.Location
 import top.yukonga.miuix.kmp.icon.symbol.MapAlbum
-import top.yukonga.miuix.kmp.icon.symbol.Processor
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -24,7 +24,7 @@ enum class AeroLocTab(
     LOCATION("定位", MiuixIcons.Symbol.Location),
     ROUTE("轨迹", MiuixIcons.Symbol.MapAlbum),
     APPS("应用", MiuixIcons.Symbol.AppData),
-    ENGINE("引擎", MiuixIcons.Symbol.Processor)
+    SETTINGS("设置", MiuixIcons.Symbol.AppSettings)
 }
 
 @Composable

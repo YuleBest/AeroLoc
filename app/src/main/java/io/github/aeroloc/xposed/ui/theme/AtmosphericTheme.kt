@@ -16,7 +16,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 /** Resolved dark state for the current AeroLoc theme (honours the in-app override). */
 val LocalAeroLocDark = staticCompositionLocalOf { false }
@@ -68,6 +70,9 @@ val TabularCompactStyle = TextStyle(
 @Composable
 fun AeroLocTheme(
     darkModeOverride: Int = -1,
+    monetEnabled: Boolean = false,
+    paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
+    colorSpec: ThemeColorSpec = ThemeColorSpec.Spec2021,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -75,6 +80,15 @@ fun AeroLocTheme(
         0 -> false
         1 -> true
         else -> systemDark
+    }
+    val colorSchemeMode = if (monetEnabled) {
+        when (darkModeOverride) {
+            0 -> ColorSchemeMode.MonetLight
+            1 -> ColorSchemeMode.MonetDark
+            else -> ColorSchemeMode.MonetSystem
+        }
+    } else {
+        ColorSchemeMode.System
     }
 
     val view = LocalView.current
@@ -89,9 +103,11 @@ fun AeroLocTheme(
         }
     }
 
-    val controller = remember(isDark) {
+    val controller = remember(isDark, colorSchemeMode, paletteStyle, colorSpec) {
         ThemeController(
-            colorSchemeMode = ColorSchemeMode.System,
+            colorSchemeMode = colorSchemeMode,
+            colorSpec = colorSpec,
+            paletteStyle = paletteStyle,
             isDark = isDark
         )
     }
