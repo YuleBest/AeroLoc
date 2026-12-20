@@ -57,7 +57,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -280,7 +280,7 @@ fun RouteScreen(
 
         // 3. Speed & Loop Mode Controls
         SectionGroup(title = "速度与循环策略") {
-            TabRow(
+            TabRowWithContour(
                 tabs = SpeedPreset.entries.map { it.label },
                 selectedTabIndex = activePresetIndex.coerceAtLeast(0),
                 onTabSelected = { idx ->
@@ -319,7 +319,7 @@ fun RouteScreen(
                 )
             }
             HorizontalDivider()
-            TabRow(
+            TabRowWithContour(
                 tabs = LoopMode.entries.map { it.label },
                 selectedTabIndex = loopMode.ordinal,
                 onTabSelected = { idx ->

@@ -9,11 +9,15 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 
 enum class AeroLocTab(
     val label: String,
@@ -29,20 +33,25 @@ enum class AeroLocTab(
 @Composable
 fun AeroLocBottomBar(
     selectedTab: AeroLocTab,
-    onSelectTab: (AeroLocTab) -> Unit
+    onSelectTab: (AeroLocTab) -> Unit,
+    backdrop: Backdrop? = null
 ) {
-    NavigationBar(
-        color = MiuixTheme.colorScheme.surface,
-        showDivider = true
-    ) {
-        AeroLocTab.entries.forEach { tab ->
-            val selected = tab == selectedTab
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                label = tab.label
+    val items = remember {
+        AeroLocTab.entries.map { tab ->
+            GlassNavigationItem(
+                icon = tab.selectedIcon,
+                label = tab.label,
+                contentDescription = tab.label
             )
         }
     }
+    GlassNavigationBar(
+        items = items,
+        selectedIndex = selectedTab.ordinal,
+        onSelect = { index ->
+            AeroLocTab.entries.getOrNull(index)?.let(onSelectTab)
+        },
+        backdrop = backdrop,
+        modifier = Modifier.padding(horizontal = 24.dp)
+    )
 }

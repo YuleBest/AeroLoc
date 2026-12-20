@@ -105,6 +105,7 @@ dependencies {
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
+    implementation(libs.miuix.glass)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

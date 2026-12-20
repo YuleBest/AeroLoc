@@ -27,6 +27,8 @@ import io.github.aeroloc.xposed.ui.screens.RouteScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -51,6 +53,7 @@ fun AeroLocApp() {
 
     AeroLocTheme(darkModeOverride = darkModeOverride) {
         val pageBackground = MiuixTheme.colorScheme.surface
+        val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
 
         Box(
             modifier = Modifier
@@ -75,11 +78,12 @@ fun AeroLocApp() {
                 bottomBar = {
                     AeroLocBottomBar(
                         selectedTab = selectedTab,
-                        onSelectTab = { selectedTab = it }
+                        onSelectTab = { selectedTab = it },
+                        backdrop = backdrop
                     )
                 }
             ) { contentPadding ->
-                AtmosphericBackground(modifier = Modifier.fillMaxSize()) {
+                AtmosphericBackground(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
                     when (selectedTab) {
                         AeroLocTab.LOCATION -> LocationScreen(
                             contentPadding = contentPadding,

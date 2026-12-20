@@ -43,7 +43,7 @@ import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -345,7 +345,7 @@ fun EngineScreen(
                 1 -> 2
                 else -> 0
             }
-            TabRow(
+            TabRowWithContour(
                 tabs = listOf("跟随系统", "浅色", "深色"),
                 selectedTabIndex = selectedIdx,
                 onTabSelected = { idx ->

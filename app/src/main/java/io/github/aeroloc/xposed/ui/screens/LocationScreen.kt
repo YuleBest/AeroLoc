@@ -107,7 +107,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -774,7 +774,7 @@ fun LocationScreen(
                             title = "手动精确坐标",
                             footer = "系统底层始终以 WGS-84 注入；选择 GCJ-02 模式时界面自动完成火星坐标互转。"
                         ) {
-                            TabRow(
+                            TabRowWithContour(
                                 tabs = CoordSystem.entries.map { it.label },
                                 selectedTabIndex = coordSystem.ordinal,
                                 onTabSelected = { idx ->
