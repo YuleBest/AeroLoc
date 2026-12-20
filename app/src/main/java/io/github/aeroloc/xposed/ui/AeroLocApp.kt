@@ -8,14 +8,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.zIndex
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.ui.components.AeroLocBottomBar
 import io.github.aeroloc.xposed.ui.components.AeroLocTab
@@ -37,6 +42,12 @@ fun AeroLocApp() {
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val darkModeOverride by AeroLocRepository.darkModeOverride.collectAsState()
     var selectedTab by rememberSaveable { mutableStateOf(AeroLocTab.LOCATION) }
+    // Keep every visited tab composed so scroll positions, maps, search state and
+    // the installed-app list are preserved across tab switches (no reload on return).
+    val visitedTabs = remember { mutableStateListOf(AeroLocTab.LOCATION) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab !in visitedTabs) visitedTabs.add(selectedTab)
+    }
 
     // Always guard Toast execution onto the Main Looper
     val showMessage: (String) -> Unit = remember(context) {
@@ -83,24 +94,55 @@ fun AeroLocApp() {
                     )
                 }
             ) { contentPadding ->
-                AtmosphericBackground(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                    when (selectedTab) {
-                        AeroLocTab.LOCATION -> LocationScreen(
-                            contentPadding = contentPadding,
-                            onShowMessage = showMessage
-                        )
-                        AeroLocTab.ROUTE -> RouteScreen(
-                            contentPadding = contentPadding,
-                            onShowMessage = showMessage
-                        )
-                        AeroLocTab.APPS -> AppsScreen(
-                            contentPadding = contentPadding,
-                            onShowMessage = showMessage
-                        )
-                        AeroLocTab.ENGINE -> EngineScreen(
-                            contentPadding = contentPadding,
-                            onShowMessage = showMessage
-                        )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    visitedTabs.forEach { tab ->
+                        val active = tab == selectedTab
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(if (active) 1f else 0f)
+                        ) {
+                            AtmosphericBackground(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(if (active) Modifier.layerBackdrop(backdrop) else Modifier)
+                            ) {
+                                when (tab) {
+                                    AeroLocTab.LOCATION -> LocationScreen(
+                                        contentPadding = contentPadding,
+                                        onShowMessage = showMessage
+                                    )
+                                    AeroLocTab.ROUTE -> RouteScreen(
+                                        contentPadding = contentPadding,
+                                        onShowMessage = showMessage
+                                    )
+                                    AeroLocTab.APPS -> AppsScreen(
+                                        contentPadding = contentPadding,
+                                        onShowMessage = showMessage
+                                    )
+                                    AeroLocTab.ENGINE -> EngineScreen(
+                                        contentPadding = contentPadding,
+                                        onShowMessage = showMessage
+                                    )
+                                }
+                            }
+                            if (!active) {
+                                // Inactive tabs stay alive underneath, but must not receive touches.
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent(PointerEventPass.Initial)
+                                                        .changes
+                                                        .forEach { it.consume() }
+                                                }
+                                            }
+                                        }
+                                )
+                            }
+                        }
                     }
                 }
             }
