@@ -5,6 +5,7 @@ import android.os.Looper
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -20,9 +21,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.ui.components.AeroLocBottomBar
 import io.github.aeroloc.xposed.ui.components.AeroLocTab
@@ -36,11 +40,64 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
+
+private fun AeroLocTab.topBarTitle(): String = when (this) {
+    AeroLocTab.ROUTE -> "轨迹与摇杆"
+    AeroLocTab.APPS -> "目标应用分流"
+    AeroLocTab.ENGINE -> "API 102 引擎"
+    else -> "AeroLoc"
+}
+
+@Composable
+private fun TabPageScaffold(
+    title: String,
+    backdrop: Backdrop,
+    scrollBehavior: ScrollBehavior,
+    outerPadding: PaddingValues,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        topBar = {
+            GlassTopAppBar(
+                title = title,
+                backdrop = backdrop,
+                scrollBehavior = scrollBehavior,
+                progressiveBlur = true
+            )
+        }
+    ) { innerPadding ->
+        val pagePadding = remember(innerPadding, outerPadding) {
+            object : PaddingValues {
+                override fun calculateTopPadding(): Dp = innerPadding.calculateTopPadding()
+
+                override fun calculateBottomPadding(): Dp =
+                    maxOf(innerPadding.calculateBottomPadding(), outerPadding.calculateBottomPadding())
+
+                override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
+                    maxOf(
+                        innerPadding.calculateLeftPadding(layoutDirection),
+                        outerPadding.calculateLeftPadding(layoutDirection)
+                    )
+
+                override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
+                    maxOf(
+                        innerPadding.calculateRightPadding(layoutDirection),
+                        outerPadding.calculateRightPadding(layoutDirection)
+                    )
+            }
+        }
+        content(pagePadding)
+    }
+}
 
 @Composable
 fun AeroLocApp() {
@@ -90,12 +147,6 @@ fun AeroLocApp() {
         val routeScrollBehavior = MiuixScrollBehavior()
         val appsScrollBehavior = MiuixScrollBehavior()
         val engineScrollBehavior = MiuixScrollBehavior()
-        val selectedScrollBehavior = when (selectedTab) {
-            AeroLocTab.ROUTE -> routeScrollBehavior
-            AeroLocTab.APPS -> appsScrollBehavior
-            AeroLocTab.ENGINE -> engineScrollBehavior
-            else -> null
-        }
 
         Box(
             modifier = Modifier
@@ -105,20 +156,6 @@ fun AeroLocApp() {
         ) {
             Scaffold(
                 containerColor = pageBackground,
-                topBar = {
-                    if (selectedTab != AeroLocTab.LOCATION) {
-                        GlassTopAppBar(
-                            title = when (selectedTab) {
-                                AeroLocTab.ROUTE -> "轨迹与摇杆"
-                                AeroLocTab.APPS -> "目标应用分流"
-                                AeroLocTab.ENGINE -> "API 102 引擎"
-                                else -> "AeroLoc"
-                            },
-                            backdrop = backdrop,
-                            scrollBehavior = selectedScrollBehavior
-                        )
-                    }
-                },
                 bottomBar = {
                     AeroLocBottomBar(
                         selectedTab = selectedTab,
@@ -126,7 +163,7 @@ fun AeroLocApp() {
                         backdrop = backdrop
                     )
                 }
-            ) { contentPadding ->
+            ) { outerPadding ->
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
@@ -138,36 +175,63 @@ fun AeroLocApp() {
                         Box(modifier = Modifier.fillMaxSize().background(pageBackground))
                     } else {
                         val active = tab == selectedTab
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            AtmosphericBackground(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .then(if (active) Modifier.layerBackdrop(backdrop) else Modifier)
-                            ) {
-                                when (tab) {
-                                    AeroLocTab.LOCATION -> LocationScreen(
-                                        contentPadding = contentPadding,
-                                        backdrop = backdrop,
+                        val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (active) Modifier.layerBackdrop(backdrop) else Modifier)
+                        ) {
+                            if (tab == AeroLocTab.LOCATION) {
+                                AtmosphericBackground(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .layerBackdrop(pageBackdrop)
+                                ) {
+                                    LocationScreen(
+                                        contentPadding = outerPadding,
+                                        backdrop = pageBackdrop,
                                         onShowMessage = showMessage
                                     )
-                                    AeroLocTab.ROUTE -> RouteScreen(
-                                        contentPadding = contentPadding,
-                                        backdrop = backdrop,
-                                        scrollBehavior = routeScrollBehavior,
-                                        onShowMessage = showMessage
-                                    )
-                                    AeroLocTab.APPS -> AppsScreen(
-                                        contentPadding = contentPadding,
-                                        backdrop = backdrop,
-                                        scrollBehavior = appsScrollBehavior,
-                                        onShowMessage = showMessage
-                                    )
-                                    AeroLocTab.ENGINE -> EngineScreen(
-                                        contentPadding = contentPadding,
-                                        backdrop = backdrop,
-                                        scrollBehavior = engineScrollBehavior,
-                                        onShowMessage = showMessage
-                                    )
+                                }
+                            } else {
+                                val scrollBehavior = when (tab) {
+                                    AeroLocTab.ROUTE -> routeScrollBehavior
+                                    AeroLocTab.APPS -> appsScrollBehavior
+                                    else -> engineScrollBehavior
+                                }
+                                TabPageScaffold(
+                                    title = tab.topBarTitle(),
+                                    backdrop = pageBackdrop,
+                                    scrollBehavior = scrollBehavior,
+                                    outerPadding = outerPadding
+                                ) { pagePadding ->
+                                    AtmosphericBackground(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .layerBackdrop(pageBackdrop)
+                                    ) {
+                                        when (tab) {
+                                            AeroLocTab.ROUTE -> RouteScreen(
+                                                contentPadding = pagePadding,
+                                                backdrop = pageBackdrop,
+                                                scrollBehavior = routeScrollBehavior,
+                                                onShowMessage = showMessage
+                                            )
+                                            AeroLocTab.APPS -> AppsScreen(
+                                                contentPadding = pagePadding,
+                                                backdrop = pageBackdrop,
+                                                scrollBehavior = appsScrollBehavior,
+                                                onShowMessage = showMessage
+                                            )
+                                            AeroLocTab.ENGINE -> EngineScreen(
+                                                contentPadding = pagePadding,
+                                                backdrop = pageBackdrop,
+                                                scrollBehavior = engineScrollBehavior,
+                                                onShowMessage = showMessage
+                                            )
+                                            else -> Unit
+                                        }
+                                    }
                                 }
                             }
                             if (!active) {
