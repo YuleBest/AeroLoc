@@ -4,6 +4,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val keystoreProps = Properties().apply {
@@ -107,6 +108,8 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.glass)
     implementation(libs.miuix.icons.symbol)
+    implementation(libs.miuix.nav)
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

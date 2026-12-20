@@ -22,7 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.aeroloc.xposed.BuildConfig
 import io.github.aeroloc.xposed.data.AeroLocRepository
@@ -32,6 +35,7 @@ import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
 import io.github.aeroloc.xposed.ui.components.AeroTextField
+import io.github.aeroloc.xposed.ui.components.AtmosphericBackground
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.SelectionDropdown
 import io.github.aeroloc.xposed.ui.components.SectionGroup
@@ -39,15 +43,30 @@ import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
+import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Cycle
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -55,11 +74,19 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
-enum class SettingsPage(val title: String) {
-    ROOT("设置"),
-    ENGINE("引擎"),
-    APPEARANCE("外观"),
-    API_KEY("API Key")
+@Serializable
+sealed interface SettingsRoute : NavKey {
+    @Serializable
+    data object Root : SettingsRoute
+
+    @Serializable
+    data object Engine : SettingsRoute
+
+    @Serializable
+    data object Appearance : SettingsRoute
+
+    @Serializable
+    data object ApiKey : SettingsRoute
 }
 
 private fun Modifier.settingsPage(
@@ -74,43 +101,151 @@ private fun Modifier.settingsPage(
     .padding(top = 8.dp, bottom = 20.dp)
 
 @Composable
+private fun SettingsRoutePage(
+    title: String,
+    outerPadding: PaddingValues,
+    onBack: (() -> Unit)? = null,
+    content: @Composable (PaddingValues, Backdrop, ScrollBehavior) -> Unit
+) {
+    val pageBackground = MiuixTheme.colorScheme.surface
+    val routeBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollBehavior = MiuixScrollBehavior()
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            if (onBack != null) {
+                GlassTopAppBar(
+                    title = title,
+                    isContentScrolled = true,
+                    backdrop = routeBackdrop,
+                    scrollBehavior = scrollBehavior,
+                    progressiveBlur = true,
+                    navigationIcon = {
+                        GlassIconButton(
+                            onClick = onBack,
+                            backdrop = routeBackdrop
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                                contentDescription = "返回",
+                                modifier = Modifier.size(28.dp),
+                                tint = MiuixTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                )
+            } else {
+                GlassTopAppBar(
+                    title = title,
+                    backdrop = routeBackdrop,
+                    scrollBehavior = scrollBehavior,
+                    progressiveBlur = true
+                )
+            }
+        }
+    ) { innerPadding ->
+        val pagePadding = remember(innerPadding, outerPadding) {
+            object : PaddingValues {
+                override fun calculateTopPadding(): Dp = innerPadding.calculateTopPadding()
+
+                override fun calculateBottomPadding(): Dp =
+                    maxOf(innerPadding.calculateBottomPadding(), outerPadding.calculateBottomPadding())
+
+                override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
+                    maxOf(
+                        innerPadding.calculateLeftPadding(layoutDirection),
+                        outerPadding.calculateLeftPadding(layoutDirection)
+                    )
+
+                override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
+                    maxOf(
+                        innerPadding.calculateRightPadding(layoutDirection),
+                        outerPadding.calculateRightPadding(layoutDirection)
+                    )
+            }
+        }
+        AtmosphericBackground(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(routeBackdrop)
+        ) {
+            content(pagePadding, routeBackdrop, scrollBehavior)
+        }
+    }
+}
+
+@Composable
 fun SettingsScreen(
-    page: SettingsPage,
-    contentPadding: PaddingValues,
-    backdrop: Backdrop,
-    scrollBehavior: ScrollBehavior,
-    onNavigate: (SettingsPage) -> Unit,
+    outerPadding: PaddingValues,
     onShowMessage: (String) -> Unit
 ) {
-    val rootScrollState = rememberScrollState()
-    val engineScrollState = rememberScrollState()
-    val appearanceScrollState = rememberScrollState()
-    val apiKeyScrollState = rememberScrollState()
-    when (page) {
-        SettingsPage.ROOT -> SettingsRootPage(
-            contentPadding = contentPadding,
-            scrollBehavior = scrollBehavior,
-            scrollState = rootScrollState,
-            onNavigate = onNavigate
-        )
-        SettingsPage.ENGINE -> EngineDetailPage(
-            contentPadding = contentPadding,
-            scrollBehavior = scrollBehavior,
-            scrollState = engineScrollState,
-            onShowMessage = onShowMessage
-        )
-        SettingsPage.APPEARANCE -> AppearancePage(
-            contentPadding = contentPadding,
-            backdrop = backdrop,
-            scrollBehavior = scrollBehavior,
-            scrollState = appearanceScrollState
-        )
-        SettingsPage.API_KEY -> ApiKeyPage(
-            contentPadding = contentPadding,
-            backdrop = backdrop,
-            scrollBehavior = scrollBehavior,
-            scrollState = apiKeyScrollState
-        )
+    val backStack = rememberNavBackStack<SettingsRoute>(SettingsRoute.Root)
+    val navigateBack: () -> Unit = {
+        if (backStack.size > 1) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
+    NavDisplay(
+        backStack = backStack,
+        modifier = Modifier.fillMaxSize(),
+        onBack = navigateBack,
+        transition = NavTransitions.MiuixDefault,
+        effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius())
+    ) {
+        entry<SettingsRoute.Root> {
+            SettingsRoutePage(
+                title = "设置",
+                outerPadding = outerPadding
+            ) { pagePadding, _, scrollBehavior ->
+                SettingsRootPage(
+                    contentPadding = pagePadding,
+                    scrollBehavior = scrollBehavior,
+                    onNavigate = { route ->
+                        if (route !in backStack) backStack.add(route)
+                    }
+                )
+            }
+        }
+        entry<SettingsRoute.Engine> {
+            SettingsRoutePage(
+                title = "引擎",
+                outerPadding = outerPadding,
+                onBack = navigateBack
+            ) { pagePadding, _, scrollBehavior ->
+                EngineDetailPage(
+                    contentPadding = pagePadding,
+                    scrollBehavior = scrollBehavior,
+                    onShowMessage = onShowMessage
+                )
+            }
+        }
+        entry<SettingsRoute.Appearance> {
+            SettingsRoutePage(
+                title = "外观",
+                outerPadding = outerPadding,
+                onBack = navigateBack
+            ) { pagePadding, routeBackdrop, scrollBehavior ->
+                AppearancePage(
+                    contentPadding = pagePadding,
+                    backdrop = routeBackdrop,
+                    scrollBehavior = scrollBehavior
+                )
+            }
+        }
+        entry<SettingsRoute.ApiKey> {
+            SettingsRoutePage(
+                title = "API Key",
+                outerPadding = outerPadding,
+                onBack = navigateBack
+            ) { pagePadding, routeBackdrop, scrollBehavior ->
+                ApiKeyPage(
+                    contentPadding = pagePadding,
+                    backdrop = routeBackdrop,
+                    scrollBehavior = scrollBehavior
+                )
+            }
+        }
     }
 }
 
@@ -118,10 +253,10 @@ fun SettingsScreen(
 private fun SettingsRootPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior,
-    scrollState: ScrollState,
-    onNavigate: (SettingsPage) -> Unit
+    onNavigate: (SettingsRoute) -> Unit
 ) {
     val config by AeroLocRepository.config.collectAsState()
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier.settingsPage(contentPadding, scrollBehavior, scrollState),
@@ -175,27 +310,42 @@ private fun SettingsRootPage(
         }
 
         // 2. Secondary page entries in the required order
-        SectionGroup(title = "引擎") {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            insideMargin = PaddingValues(0.dp)
+        ) {
             ArrowPreference(
                 title = "引擎",
                 summary = "XposedService 状态、运行中的 Hook 进程、热重载与生效作用域",
-                onClick = { onNavigate(SettingsPage.ENGINE) }
+                onClick = { onNavigate(SettingsRoute.Engine) }
             )
         }
 
-        SectionGroup(title = "外观") {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            insideMargin = PaddingValues(0.dp)
+        ) {
             ArrowPreference(
                 title = "外观",
                 summary = "主题模式、Monet 动态取色、调色板风格与颜色规范",
-                onClick = { onNavigate(SettingsPage.APPEARANCE) }
+                onClick = { onNavigate(SettingsRoute.Appearance) }
             )
         }
 
-        SectionGroup(title = "API Key") {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            insideMargin = PaddingValues(0.dp)
+        ) {
             ArrowPreference(
                 title = "API Key",
                 summary = "地图图源、默认搜索源与高德 / 腾讯自定义 Key",
-                onClick = { onNavigate(SettingsPage.API_KEY) }
+                onClick = { onNavigate(SettingsRoute.ApiKey) }
             )
         }
     }
@@ -205,11 +355,11 @@ private fun SettingsRootPage(
 private fun EngineDetailPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior,
-    scrollState: ScrollState,
     onShowMessage: (String) -> Unit
 ) {
     val isDark = LocalAeroLocDark.current
     val status by AeroLocRepository.engineStatus.collectAsState()
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier.settingsPage(contentPadding, scrollBehavior, scrollState),
@@ -405,13 +555,13 @@ private fun colorSpecLabel(spec: ThemeColorSpec): String = when (spec) {
 private fun AppearancePage(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
-    scrollBehavior: ScrollBehavior,
-    scrollState: ScrollState
+    scrollBehavior: ScrollBehavior
 ) {
     val darkModeOverride by AeroLocRepository.darkModeOverride.collectAsState()
     val monetEnabled by AeroLocRepository.monetEnabled.collectAsState()
     val paletteStyle by AeroLocRepository.themePaletteStyle.collectAsState()
     val colorSpec by AeroLocRepository.themeColorSpec.collectAsState()
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier.settingsPage(contentPadding, scrollBehavior, scrollState),
@@ -485,9 +635,9 @@ private fun AppearancePage(
 private fun ApiKeyPage(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
-    scrollBehavior: ScrollBehavior,
-    scrollState: ScrollState
+    scrollBehavior: ScrollBehavior
 ) {
+    val scrollState = rememberScrollState()
     val tileProvider by AeroLocRepository.tileProvider.collectAsState()
     val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
     val amapApiKey by AeroLocRepository.amapApiKey.collectAsState()
