@@ -159,7 +159,7 @@ fun RouteScreen(
 
             Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = { routeState.progress },
+                progress = routeState.progress,
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { contentDescription = "轨迹进度" },
