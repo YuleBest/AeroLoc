@@ -163,15 +163,15 @@ class MapJsBridge(
     fun getBottomInsetCssPx(): Int = bottomInsetCssPxProvider()
 
     @JavascriptInterface
-    fun onMapTap(lat: Double, lng: Double, isGcj02: Boolean) {
+    fun onMapTap(lat: Double, lng: Double, isGcj02: Boolean, isBd09: Boolean) {
         if (!CoordValidator.isValidLat(lat) || !CoordValidator.isValidLng(lng)) return
-        if (isGcj02) {
-            val wgs = CoordTransform.gcj02ToWgs84(lat, lng)
-            if (!CoordValidator.isValidLat(wgs.lat) || !CoordValidator.isValidLng(wgs.lng)) return
-            onTapWgs84(wgs.lat, wgs.lng)
-        } else {
-            onTapWgs84(lat, lng)
+        val wgs = when {
+            isGcj02 -> CoordTransform.gcj02ToWgs84(lat, lng)
+            isBd09 -> CoordTransform.bd09ToWgs84(lat, lng)
+            else -> LatLng(lat, lng)
         }
+        if (!CoordValidator.isValidLat(wgs.lat) || !CoordValidator.isValidLng(wgs.lng)) return
+        onTapWgs84(wgs.lat, wgs.lng)
     }
 
     @JavascriptInterface
@@ -180,7 +180,13 @@ class MapJsBridge(
     }
 }
 
-private fun formatWaypointsJs(waypoints: List<RouteWaypoint>, usesGcj02: Boolean): String {
+private fun TileProvider.toMapPoint(lat: Double, lng: Double): LatLng = when {
+    usesGcj02 -> CoordTransform.wgs84ToGcj02(lat, lng)
+    usesBd09 -> CoordTransform.wgs84ToBd09(lat, lng)
+    else -> LatLng(lat, lng)
+}
+
+private fun formatWaypointsJs(waypoints: List<RouteWaypoint>, tileProvider: TileProvider): String {
     return buildString {
         append("[")
         var written = 0
@@ -189,11 +195,7 @@ private fun formatWaypointsJs(waypoints: List<RouteWaypoint>, usesGcj02: Boolean
                 return@forEach
             }
             if (written > 0) append(",")
-            val pt = if (usesGcj02) {
-                CoordTransform.wgs84ToGcj02(wp.latitude, wp.longitude)
-            } else {
-                LatLng(wp.latitude, wp.longitude)
-            }
+            val pt = tileProvider.toMapPoint(wp.latitude, wp.longitude)
             append(String.format(Locale.US, "[%.6f,%.6f]", pt.lat, pt.lng))
             written++
         }
@@ -268,11 +270,7 @@ fun MapPickerWebView(
     val safeLng = CoordValidator.sanitizeLng(longitudeWgs84)
 
     val mapPoint = remember(safeLat, safeLng, effectiveTile) {
-        if (effectiveTile.usesGcj02) {
-            CoordTransform.wgs84ToGcj02(safeLat, safeLng)
-        } else {
-            LatLng(safeLat, safeLng)
-        }
+        effectiveTile.toMapPoint(safeLat, safeLng)
     }
 
     val latestOnMapTap by rememberUpdatedState(onMapTapWgs84)
@@ -325,7 +323,7 @@ fun MapPickerWebView(
     // Decoupled route update (runs ONLY when waypoints list or tile coordinate system changes)
     LaunchedEffect(waypoints, effectiveTile, webViewRef) {
         val wv = webViewRef ?: return@LaunchedEffect
-        val wpJson = formatWaypointsJs(waypoints, effectiveTile.usesGcj02)
+        val wpJson = formatWaypointsJs(waypoints, effectiveTile)
         wv.evaluateJavascript(
             "if(window.updateRoute){window.updateRoute($wpJson);}else{window.__pendingRoute=$wpJson;}",
             null
@@ -413,7 +411,7 @@ fun MapPickerWebView(
 
                         override fun onPageFinished(view: WebView?, url: String?) {
                             val curPt = latestMapPoint
-                            val wpJson = formatWaypointsJs(latestWaypoints, latestEffectiveTile.usesGcj02)
+                            val wpJson = formatWaypointsJs(latestWaypoints, latestEffectiveTile)
                             val markerJs = String.format(
                                 Locale.US,
                                 "if(window.updateMarker){window.updateMarker(%.6f, %.6f);}",
@@ -439,11 +437,7 @@ fun MapPickerWebView(
                     webViewRef = this
                     zoomController?.attach(this)
                     zoomController?.attachAnimateToWgs84 { latWgs, lngWgs ->
-                        val pt = if (latestEffectiveTile.usesGcj02) {
-                            CoordTransform.wgs84ToGcj02(latWgs, lngWgs)
-                        } else {
-                            LatLng(latWgs, lngWgs)
-                        }
+                        val pt = latestEffectiveTile.toMapPoint(latWgs, lngWgs)
                         val js = String.format(
                             Locale.US,
                             "if(window.animateTo){window.animateTo(%.6f, %.6f);}",
@@ -537,25 +531,106 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
         TileProvider.OSM_STANDARD -> "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         TileProvider.AMAP_STANDARD -> "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scl=2&style=8&x={x}&y={y}&z={z}"
         TileProvider.TENCENT_STANDARD -> "https://rt{s}.map.gtimg.com/tile?z={z}&x={x}&y={y}&type=vector&styleid=1"
+        TileProvider.BAIDU_STANDARD -> "https://maponline{s}.bdimg.com/tile/?qt=tile&x={x}&y={y}&z={z}&styles=pl&scaler=1&udt=20200101"
     }
     val subdomains = when (tileProvider) {
         TileProvider.AMAP_STANDARD -> "['1','2','3','4']"
         TileProvider.TENCENT_STANDARD -> "['0','1','2','3']"
+        TileProvider.BAIDU_STANDARD -> "['0','1','2','3']"
         TileProvider.OSM_STANDARD -> "[]"
     }
     val attribution = when (tileProvider) {
         TileProvider.OSM_STANDARD -> "© OpenStreetMap contributors"
         TileProvider.AMAP_STANDARD -> "© AutoNavi / 高德地图"
         TileProvider.TENCENT_STANDARD -> "© 腾讯地图"
+        TileProvider.BAIDU_STANDARD -> "© 百度地图"
     }
     val isGcj = tileProvider.usesGcj02
+    val isBd = tileProvider.usesBd09
+    val isBaidu = tileProvider == TileProvider.BAIDU_STANDARD
     val isTms = tileProvider == TileProvider.TENCENT_STANDARD
+    val initialCenter = if (isBaidu) "[39.911865, 116.420046]" else "[39.9042, 116.4074]"
     val bgHex = if (isDark) "#161618" else "#F8F9FB"
     val offlineTextHex = if (isDark) "#949BA3" else "#666C73"
     val accentHex = if (isDark) "#2B8EFF" else "#007AFF"
     val waypointHex = if (isDark) "#FBBF24" else "#D97706"
     val gridLineColor = if (isDark) "rgba(255,255,255,0.08)" else "rgba(0,122,255,0.10)"
     val gridLabelColor = if (isDark) "rgba(255,255,255,0.34)" else "rgba(0,122,255,0.42)"
+    val baiduCrsJs = if (isBaidu) """
+    // Baidu tiles use BD-09 coordinates with a Clarke 1866 ellipsoidal Mercator projection.
+    var BAIDU_A = 6378206.4;
+    var BAIDU_E = 0.08227185422300325876963654309;
+    function pjSinhPsi2TanPhi(taup, e) {
+      var e2m = 1 - e * e;
+      var rooteps = Math.sqrt(1e-15);
+      var tol = rooteps / 10;
+      var tmax = 2 / rooteps;
+      var stol = tol * Math.max(1.0, Math.abs(taup));
+      var tau = Math.abs(taup) > 70 ? taup * Math.exp(e * Math.atanh(e)) : taup / e2m;
+      if (!(Math.abs(tau) < tmax)) return tau;
+      for (var i = 0; i < 5; i++) {
+        var tau1 = Math.sqrt(1 + tau * tau);
+        var sig = Math.sinh(e * Math.atanh(e * tau / tau1));
+        var taupa = Math.sqrt(1 + sig * sig) * tau - sig * tau1;
+        var dtau = ((taup - taupa) * (1 + e2m * (tau * tau))) /
+                   (e2m * tau1 * Math.sqrt(1 + taupa * taupa));
+        tau += dtau;
+        if (!(Math.abs(dtau) >= stol)) break;
+      }
+      return tau;
+    }
+    var BaiduMercator = {
+      bounds: new L.Bounds([-20037726.47, -16095439.38], [20037725.5, 19488378.99]),
+      project: function(latlng) {
+        var x = latlng.lng * Math.PI / 180 * BAIDU_A;
+        var phi = latlng.lat * Math.PI / 180;
+        var y = (Math.asinh(Math.tan(phi)) - BAIDU_E * Math.atanh(BAIDU_E * Math.sin(phi))) * BAIDU_A;
+        return new L.Point(x, y);
+      },
+      unproject: function(point) {
+        var lng = point.x / Math.PI * 180 / BAIDU_A;
+        var lat = Math.atan(pjSinhPsi2TanPhi(Math.sinh(point.y / BAIDU_A), BAIDU_E)) / Math.PI * 180;
+        return new L.LatLng(lat, lng);
+      }
+    };
+    var BaiduCRS = L.Util.extend({}, L.CRS.EPSG3395, {
+      code: 'Baidu',
+      projection: BaiduMercator,
+      transformation: (function() {
+        var scale = Math.pow(2, -18 - 8);
+        return new L.Transformation(scale, 0, -scale, 0);
+      })()
+    });
+    mapOptions.crs = BaiduCRS;
+    mapOptions.minZoom = 3;
+""".trimIndent() else ""
+    val tileLayerJs = if (isBaidu) """
+    var BaiduTileLayer = L.TileLayer.extend({
+      getTileUrl: function(coords) {
+        var data = {
+          s: this._getSubdomain(coords),
+          x: coords.x,
+          y: -coords.y - 1,
+          z: this._getZoomForUrl()
+        };
+        return L.Util.template(this._url, L.Util.extend(data, this.options));
+      }
+    });
+    var tileLayer = new BaiduTileLayer('$tileUrl', {
+      subdomains: $subdomains,
+      minZoom: 3,
+      maxZoom: 19,
+      zIndex: 2,
+      attribution: '$attribution'
+    }).addTo(map);
+""".trimIndent() else """
+    var tileLayer = L.tileLayer('$tileUrl', {
+      subdomains: $subdomains,
+      maxZoom: 19,
+      zIndex: 2,
+      attribution: '$attribution'${if (isTms) ",\n      tms: true" else ""}
+    }).addTo(map);
+""".trimIndent()
 
     return """
 <!DOCTYPE html>
@@ -563,7 +638,7 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://appassets.androidplatform.net; img-src 'self' data: blob: https://*.is.autonavi.com https://*.map.gtimg.com https://*.openstreetmap.org https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://appassets.androidplatform.net; script-src 'self' 'unsafe-inline' https://appassets.androidplatform.net;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://appassets.androidplatform.net; img-src 'self' data: blob: https://*.is.autonavi.com https://*.map.gtimg.com https://*.openstreetmap.org https://tile.openstreetmap.org https://*.bdimg.com; style-src 'self' 'unsafe-inline' https://appassets.androidplatform.net; script-src 'self' 'unsafe-inline' https://appassets.androidplatform.net;">
 <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/leaflet/leaflet.min.css"/>
 <script src="https://appassets.androidplatform.net/assets/leaflet/leaflet.min.js"></script>
 <style>
@@ -588,11 +663,14 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
   if (typeof L === 'undefined') {
     document.getElementById('map').innerHTML = '<div class="offline-msg">当前处于离线模式，Leaflet 地图未能加载。<br/>请使用下方手动经纬度输入。</div>';
   } else {
-    var map = L.map('map', {
+    var initialCenter = $initialCenter;
+    var mapOptions = {
       zoomControl: false,
       attributionControl: true,
       doubleClickZoom: false
-    }).setView([39.9042, 116.4074], 13);
+    };
+$baiduCrsJs
+    var map = L.map('map', mapOptions).setView(initialCenter, 13);
     if (map.attributionControl) {
       map.attributionControl.setPrefix(false);
     }
@@ -626,12 +704,7 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
     });
     new CoordGridLayer({ zIndex: 1 }).addTo(map);
 
-    var tileLayer = L.tileLayer('$tileUrl', {
-      subdomains: $subdomains,
-      maxZoom: 19,
-      zIndex: 2,
-      attribution: '$attribution'${if (isTms) ",\n      tms: true" else ""}
-    }).addTo(map);
+$tileLayerJs
 
     var tileErrorCount = 0;
     var tileStatusTimer = null;
@@ -658,7 +731,7 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
       scheduleTileStatus(false);
     });
 
-    var marker = L.circleMarker([39.9042, 116.4074], {
+    var marker = L.circleMarker(initialCenter, {
       radius: 8, color: '#ffffff', weight: 2.5, fillColor: '$accentHex', fillOpacity: 0.96
     }).addTo(map);
     var polyline = L.polyline([], { color: '$accentHex', weight: 3.5, opacity: 0.92 }).addTo(map);
@@ -705,7 +778,7 @@ private fun buildLeafletHtml(tileProvider: TileProvider, isDark: Boolean): Strin
       marker.setLatLng(latlng);
       lastTarget = [latlng.lat, latlng.lng];
       if (window.AeroLocBridge) {
-        window.AeroLocBridge.onMapTap(latlng.lat, latlng.lng, $isGcj);
+        window.AeroLocBridge.onMapTap(latlng.lat, latlng.lng, $isGcj, $isBd);
       }
     }
 

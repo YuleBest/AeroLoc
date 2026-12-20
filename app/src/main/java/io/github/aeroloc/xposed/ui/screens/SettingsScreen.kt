@@ -26,6 +26,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -398,7 +399,7 @@ private fun SettingsRootPage(
         ) {
             ArrowPreference(
                 title = "图源",
-                summary = "地图图源、默认搜索源与高德 / 腾讯自定义 Key",
+                summary = "地图图源、默认搜索源与自定义 API Key",
                 startAction = { SettingsItemIcon(MiuixIcons.Symbol.Key) },
                 onClick = { onNavigate(AppRoute.SettingsApiKey) }
             )
@@ -718,6 +719,37 @@ private fun AppearancePage(
 }
 
 @Composable
+private fun ApiKeyField(
+    title: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsItemIcon(MiuixIcons.Symbol.Key)
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontWeight = FontWeight.Medium
+            )
+        }
+        AeroTextField(
+            modifier = Modifier.fillMaxWidth(),
+            value = value,
+            onValueChange = onValueChange,
+            label = label
+        )
+    }
+}
+
+@Composable
 private fun ApiKeyPage(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
@@ -767,59 +799,35 @@ private fun ApiKeyPage(
 
         SectionGroup(
             title = "自定义 API Key",
-            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。"
+            footer = "Key 仅保存在本机。百度地图底图无需 Key；腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1），留空则回退腾讯瓦片地图。搜索使用 WebService Key。"
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Key, endPadding = 16.dp)
-                AeroTextField(
-                    modifier = Modifier.weight(1f),
-                    value = amapKeyDraft,
-                    onValueChange = { value ->
-                        amapKeyDraft = value
-                        AeroLocRepository.setAmapApiKey(value)
-                    },
-                    label = "高德地图 Key"
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Key, endPadding = 16.dp)
-                AeroTextField(
-                    modifier = Modifier.weight(1f),
-                    value = tencentKeyDraft,
-                    onValueChange = { value ->
-                        tencentKeyDraft = value
-                        AeroLocRepository.setTencentApiKey(value)
-                    },
-                    label = "腾讯地图搜索 Key"
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Key, endPadding = 16.dp)
-                AeroTextField(
-                    modifier = Modifier.weight(1f),
-                    value = tencentSdkKeyDraft,
-                    onValueChange = { value ->
-                        tencentSdkKeyDraft = value
-                        AeroLocRepository.setTencentMapSdkKey(value)
-                    },
-                    label = "腾讯地图 SDK Key（留空用瓦片）"
-                )
-            }
+            ApiKeyField(
+                title = "高德地图 Key",
+                value = amapKeyDraft,
+                onValueChange = { value ->
+                    amapKeyDraft = value
+                    AeroLocRepository.setAmapApiKey(value)
+                },
+                label = "输入高德地图 Key"
+            )
+            ApiKeyField(
+                title = "腾讯地图搜索 Key",
+                value = tencentKeyDraft,
+                onValueChange = { value ->
+                    tencentKeyDraft = value
+                    AeroLocRepository.setTencentApiKey(value)
+                },
+                label = "输入腾讯地图搜索 Key"
+            )
+            ApiKeyField(
+                title = "腾讯地图 SDK Key",
+                value = tencentSdkKeyDraft,
+                onValueChange = { value ->
+                    tencentSdkKeyDraft = value
+                    AeroLocRepository.setTencentMapSdkKey(value)
+                },
+                label = "输入腾讯地图 SDK Key（留空用瓦片）"
+            )
         }
     }
 }

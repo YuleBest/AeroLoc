@@ -15,6 +15,7 @@ object CoordTransform {
     private const val EARTH_RADIUS_M = 6371008.8
     private const val A = 6378245.0
     private const val EE = 0.00669342162296594323
+    private const val X_PI = PI * 3000.0 / 180.0
 
     fun outOfChina(lat: Double, lng: Double): Boolean {
         return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271
@@ -60,6 +61,42 @@ object CoordTransform {
             val projected = wgs84ToGcj02(wgsLat, wgsLng)
             val dLat = projected.lat - gcjLat
             val dLng = projected.lng - gcjLng
+            wgsLat -= dLat
+            wgsLng -= dLng
+            if (abs(dLat) < 1e-9 && abs(dLng) < 1e-9) return LatLng(wgsLat, wgsLng)
+        }
+        return LatLng(wgsLat, wgsLng)
+    }
+
+    /**
+     * Baidu BD-09 coordinate conversion (based on GCJ-02).
+     */
+    fun gcj02ToBd09(gcjLat: Double, gcjLng: Double): LatLng {
+        val z = sqrt(gcjLng * gcjLng + gcjLat * gcjLat) + 0.00002 * sin(gcjLat * X_PI)
+        val theta = atan2(gcjLat, gcjLng) + 0.000003 * cos(gcjLng * X_PI)
+        return LatLng(z * sin(theta) + 0.006, z * cos(theta) + 0.0065)
+    }
+
+    fun bd09ToGcj02(bdLat: Double, bdLng: Double): LatLng {
+        val x = bdLng - 0.0065
+        val y = bdLat - 0.006
+        val z = sqrt(x * x + y * y) - 0.00002 * sin(y * X_PI)
+        val theta = atan2(y, x) - 0.000003 * cos(x * X_PI)
+        return LatLng(z * sin(theta), z * cos(theta))
+    }
+
+    fun wgs84ToBd09(lat: Double, lng: Double): LatLng {
+        val gcj = wgs84ToGcj02(lat, lng)
+        return gcj02ToBd09(gcj.lat, gcj.lng)
+    }
+
+    fun bd09ToWgs84(bdLat: Double, bdLng: Double): LatLng {
+        var wgsLat = bdLat
+        var wgsLng = bdLng
+        repeat(8) {
+            val projected = wgs84ToBd09(wgsLat, wgsLng)
+            val dLat = projected.lat - bdLat
+            val dLng = projected.lng - bdLng
             wgsLat -= dLat
             wgsLng -= dLng
             if (abs(dLat) < 1e-9 && abs(dLng) < 1e-9) return LatLng(wgsLat, wgsLng)

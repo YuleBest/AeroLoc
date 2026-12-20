@@ -47,16 +47,17 @@ object PlaceSearcher {
         val tilePreferred = when (tileProvider) {
             TileProvider.AMAP_STANDARD -> SearchProvider.AMAP
             TileProvider.TENCENT_STANDARD -> SearchProvider.TENCENT
+            TileProvider.BAIDU_STANDARD -> null
             TileProvider.OSM_STANDARD -> return SearchSource.NOMINATIM
         }
-        if (keyFor(tilePreferred, amapKey, tencentKey).isNotBlank()) {
+        if (tilePreferred != null && keyFor(tilePreferred, amapKey, tencentKey).isNotBlank()) {
             return tilePreferred.toSource()
         }
         // No dedicated key for this map source: fall back to the configured default search provider.
         if (keyFor(defaultProvider, amapKey, tencentKey).isNotBlank()) {
             return defaultProvider.toSource()
         }
-        return tilePreferred.toSource()
+        return (tilePreferred ?: defaultProvider).toSource()
     }
 
     fun keyFor(provider: SearchProvider, amapKey: String, tencentKey: String): String {

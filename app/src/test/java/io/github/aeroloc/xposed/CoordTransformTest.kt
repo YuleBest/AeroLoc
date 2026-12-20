@@ -46,6 +46,29 @@ class CoordTransformTest {
     }
 
     @Test
+    fun wgs84AndBd09_roundTripWithinSubMeterAccuracyInChina() {
+        val testPoints = listOf(
+            39.904200 to 116.407400, // Beijing
+            31.239700 to 121.499800, // Shanghai
+            22.543099 to 114.057868  // Shenzhen
+        )
+        for ((lat, lng) in testPoints) {
+            val bd = CoordTransform.wgs84ToBd09(lat, lng)
+            assertTrue("BD-09 offset expected in China", bd.lat != lat || bd.lng != lng)
+            val roundTrip = CoordTransform.bd09ToWgs84(bd.lat, bd.lng)
+            val errMeters = CoordTransform.haversineMeters(lat, lng, roundTrip.lat, roundTrip.lng)
+            assertTrue("Round-trip error should be < 0.1m, was $errMeters", errMeters < 0.1)
+        }
+    }
+
+    @Test
+    fun wgs84ToBd09_matchesKnownBeijingOffset() {
+        val bd = CoordTransform.wgs84ToBd09(39.9042, 116.4074)
+        assertEquals(39.911865, bd.lat, 1e-5)
+        assertEquals(116.420046, bd.lng, 1e-5)
+    }
+
+    @Test
     fun haversineBearingAndDestination_areConsistent() {
         val startLat = 39.9042
         val startLng = 116.4074
