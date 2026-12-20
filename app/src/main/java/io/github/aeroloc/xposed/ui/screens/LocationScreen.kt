@@ -9,9 +9,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -394,25 +393,27 @@ fun LocationScreen(
             sheetHeightPx = sheetHeightPx.coerceIn(collapsedPx, expandedPx)
         }
 
-        val animateSheetTo: (Float) -> Unit = { target ->
+        val animateSheetTo: (Float, Float) -> Unit = { target, initialVelocity ->
             snapJob?.cancel()
             snapJob = scope.launch {
                 animate(
                     initialValue = sheetHeightPx,
                     targetValue = target,
-                    animationSpec = tween(
-                        durationMillis = 260,
-                        easing = FastOutSlowInEasing
+                    initialVelocity = initialVelocity,
+                    animationSpec = spring(
+                        dampingRatio = 0.86f,
+                        stiffness = 380f,
+                        visibilityThreshold = 0.5f
                     )
                 ) { value, _ ->
-                    sheetHeightPx = value
+                    sheetHeightPx = value.coerceIn(collapsedPx, expandedPx)
                 }
             }
         }
 
         LaunchedEffect(expandSheetRequest) {
             if (expandSheetRequest > 0) {
-                animateSheetTo(expandedPx)
+                animateSheetTo(expandedPx, 0f)
             }
         }
 
@@ -420,6 +421,24 @@ fun LocationScreen(
             snapJob?.cancel()
             sheetHeightPx = (sheetHeightPx - delta).coerceIn(collapsedPx, expandedPx)
         }
+        val sheetDragModifier = Modifier.draggable(
+            state = sheetDragState,
+            orientation = Orientation.Vertical,
+            onDragStopped = { velocity ->
+                val current = sheetHeightPx
+                val target = when {
+                    velocity > SHEET_SNAP_VELOCITY_PX_PER_SEC -> {
+                        snapPoints.lastOrNull { it < current - 2f } ?: snapPoints.first()
+                    }
+                    velocity < -SHEET_SNAP_VELOCITY_PX_PER_SEC -> {
+                        snapPoints.firstOrNull { it > current + 2f } ?: snapPoints.last()
+                    }
+                    else -> snapPoints.minByOrNull { abs(it - current) } ?: collapsedPx
+                }
+                // Sheet height moves opposite to the vertical drag delta.
+                animateSheetTo(target, -velocity)
+            }
+        )
         val sheetHeightDp = with(density) { sheetHeightPx.toDp() }
         val navInsetPx = with(density) { navInset.toPx() }
         val aboveNavHeightDp = with(density) {
@@ -513,23 +532,7 @@ fun LocationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(28.dp)
-                        .draggable(
-                            state = sheetDragState,
-                            orientation = Orientation.Vertical,
-                            onDragStopped = { velocity ->
-                                val current = sheetHeightPx
-                                val target = when {
-                                    velocity > SHEET_SNAP_VELOCITY_PX_PER_SEC -> {
-                                        snapPoints.lastOrNull { it < current - 2f } ?: snapPoints.first()
-                                    }
-                                    velocity < -SHEET_SNAP_VELOCITY_PX_PER_SEC -> {
-                                        snapPoints.firstOrNull { it > current + 2f } ?: snapPoints.last()
-                                    }
-                                    else -> snapPoints.minByOrNull { abs(it - current) } ?: collapsedPx
-                                }
-                                animateSheetTo(target)
-                            }
-                        ),
+                        .then(sheetDragModifier),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
@@ -652,6 +655,7 @@ fun LocationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(76.dp)
+                        .then(sheetDragModifier)
                         .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -697,6 +701,7 @@ fun LocationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
+                        .then(sheetDragModifier)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -784,11 +789,12 @@ fun LocationScreen(
                         }
                     }
 
-                    // Current coordinates telemetry
+                    // Current coordinates telemetry (also draggable for sheet control)
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 16.dp)
+                            .then(sheetDragModifier),
                         contentPadding = 16.dp
                     ) {
                         Text(
