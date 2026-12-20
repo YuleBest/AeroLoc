@@ -60,6 +60,8 @@
 
 * **系统版本**：Android 12 – Android 17（`minSdk 31`, `targetSdk 37`）
 
+* **CPU 架构**：仅支持 `arm64-v8a`（不提供 32 位构建）
+
 * **框架要求**：支持 **libxposed API 102** 的现代 Xposed 框架（如支持 API 102 的 LSPosed / Vector 等）
 
 * **SELinux**：保持默认 `Enforcing` 即可
