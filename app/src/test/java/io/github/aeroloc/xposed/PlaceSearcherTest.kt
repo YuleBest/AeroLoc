@@ -54,9 +54,18 @@ class PlaceSearcherTest {
             SearchSource.AMAP,
             PlaceSearcher.resolveSource(
                 TileProvider.BAIDU_STANDARD,
+                SearchProvider.AMAP,
+                amapKey = "amap-key",
+                tencentKey = "tencent-key"
+            )
+        )
+        assertEquals(
+            SearchSource.TENCENT,
+            PlaceSearcher.resolveSource(
+                TileProvider.BAIDU_STANDARD,
                 SearchProvider.TENCENT,
                 amapKey = "",
-                tencentKey = "tencent-key"
+                tencentKey = ""
             )
         )
     }
