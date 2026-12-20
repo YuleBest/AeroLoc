@@ -61,6 +61,15 @@ private fun centerProportion(mapHeightPx: Int, bottomInsetPx: Int): Float {
     return (visibleHeight / 2f / mapHeightPx).coerceIn(0.08f, 0.5f)
 }
 
+private fun TencentMap.updateLogoAboveInset(bottomMarginPx: Int, leftMarginPx: Int) {
+    runCatching {
+        uiSettings.setLogoPosition(
+            TencentMapOptions.LOGO_POSITION_BOTTOM_LEFT,
+            intArrayOf(bottomMarginPx, leftMarginPx)
+        )
+    }
+}
+
 @Composable
 fun TencentMapView(
     latitudeWgs84: Double,
@@ -93,6 +102,8 @@ fun TencentMapView(
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
     val bottomInsetPx = with(density) { bottomInset.roundToPx() }
+    val logoBottomGapPx = with(density) { 8.dp.roundToPx() }
+    val logoLeftMarginPx = with(density) { 12.dp.roundToPx() }
     val latestOnMapTap by rememberUpdatedState(onMapTapWgs84)
     val latestBottomInsetPx by rememberUpdatedState(bottomInsetPx)
     val latestLatWgs by rememberUpdatedState(latitudeWgs84)
@@ -163,15 +174,18 @@ fun TencentMapView(
         }
     }
 
-    // Update map center anchor whenever the bottom sheet height changes
+    // Update map center anchor and logo clearance whenever the bottom sheet height changes
     DisposableEffect(bottomInsetPx, mapView) {
         val map = holder.map
-        if (map != null && mapView.height > 0) {
-            runCatching {
-                map.setCameraCenterProportion(
-                    0.5f,
-                    centerProportion(mapView.height, bottomInsetPx)
-                )
+        if (map != null) {
+            map.updateLogoAboveInset(bottomInsetPx + logoBottomGapPx, logoLeftMarginPx)
+            if (mapView.height > 0) {
+                runCatching {
+                    map.setCameraCenterProportion(
+                        0.5f,
+                        centerProportion(mapView.height, bottomInsetPx)
+                    )
+                }
             }
         }
         onDispose { }
@@ -192,8 +206,8 @@ fun TencentMapView(
                     setScaleViewEnabled(false)
                     setRotateGesturesEnabled(false)
                     setTiltGesturesEnabled(false)
-                    setLogoPosition(TencentMapOptions.LOGO_POSITION_TOP_LEFT)
                 }
+                map.updateLogoAboveInset(bottomInsetPx + logoBottomGapPx, logoLeftMarginPx)
                 map.setMapType(
                     if (latestIsDark) TencentMap.MAP_TYPE_DARK else TencentMap.MAP_TYPE_NORMAL
                 )

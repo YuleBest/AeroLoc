@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -14,13 +16,13 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.zIndex
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.ui.components.AeroLocBottomBar
 import io.github.aeroloc.xposed.ui.components.AeroLocTab
@@ -30,12 +32,15 @@ import io.github.aeroloc.xposed.ui.screens.EngineScreen
 import io.github.aeroloc.xposed.ui.screens.LocationScreen
 import io.github.aeroloc.xposed.ui.screens.RouteScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
 @Composable
 fun AeroLocApp() {
@@ -48,6 +53,22 @@ fun AeroLocApp() {
     val visitedTabs = remember { mutableStateListOf(AeroLocTab.LOCATION) }
     LaunchedEffect(selectedTab) {
         if (selectedTab !in visitedTabs) visitedTabs.add(selectedTab)
+    }
+    val pagerState = rememberPagerState(
+        initialPage = selectedTab.ordinal,
+        pageCount = { AeroLocTab.entries.size }
+    )
+    val coroutineScope = rememberCoroutineScope()
+    var pagerJob by remember { mutableStateOf<Job?>(null) }
+    val selectTab: (AeroLocTab) -> Unit = { tab ->
+        if (tab !in visitedTabs) visitedTabs.add(tab)
+        if (tab != selectedTab) {
+            selectedTab = tab
+            pagerJob?.cancel()
+            pagerJob = coroutineScope.launch {
+                pagerState.springAnimateToPage(tab.ordinal)
+            }
+        }
     }
 
     // Always guard Toast execution onto the Main Looper
@@ -101,19 +122,23 @@ fun AeroLocApp() {
                 bottomBar = {
                     AeroLocBottomBar(
                         selectedTab = selectedTab,
-                        onSelectTab = { selectedTab = it },
+                        onSelectTab = selectTab,
                         backdrop = backdrop
                     )
                 }
             ) { contentPadding ->
-                Box(modifier = Modifier.fillMaxSize()) {
-                    visitedTabs.forEach { tab ->
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = 3,
+                    userScrollEnabled = false
+                ) { page ->
+                    val tab = AeroLocTab.entries[page]
+                    if (tab !in visitedTabs) {
+                        Box(modifier = Modifier.fillMaxSize().background(pageBackground))
+                    } else {
                         val active = tab == selectedTab
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .zIndex(if (active) 1f else 0f)
-                        ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
                             AtmosphericBackground(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -146,7 +171,7 @@ fun AeroLocApp() {
                                 }
                             }
                             if (!active) {
-                                // Inactive tabs stay alive underneath, but must not receive touches.
+                                // Inactive tabs stay alive in the pager, but must not receive touches.
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()

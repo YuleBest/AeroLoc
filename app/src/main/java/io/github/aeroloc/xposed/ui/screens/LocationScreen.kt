@@ -99,6 +99,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.glassPanel
@@ -112,7 +113,7 @@ import top.yukonga.miuix.kmp.icon.symbol.AddBookmark
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.GameConsole
 import top.yukonga.miuix.kmp.icon.symbol.Location
-import top.yukonga.miuix.kmp.icon.symbol.Remove1
+import top.yukonga.miuix.kmp.icon.symbol.Remove2
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -473,32 +474,36 @@ fun LocationScreen(
             )
         }
 
-        // Floating map controls (glass buttons over the map)
-        Column(
+        // Shared glass map controls anchored bottom-right above the drawer
+        GlassFloatingToolbar(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = mapTopInset + 12.dp, end = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .align(Alignment.BottomEnd)
+                .padding(end = 14.dp, bottom = sheetHeightDp + 12.dp),
+            backdrop = mapBackdrop,
+            cornerRadius = 26.dp,
+            outSidePadding = PaddingValues(0.dp)
         ) {
-            MapControlButton(
-                icon = MiuixIcons.Symbol.Add.toImageVector(),
-                contentDescription = "放大地图",
-                backdrop = mapBackdrop,
-                onClick = { mapZoomController.zoomIn() }
-            )
-            MapControlButton(
-                icon = MiuixIcons.Symbol.Remove1.toImageVector(),
-                contentDescription = "缩小地图",
-                backdrop = mapBackdrop,
-                onClick = { mapZoomController.zoomOut() }
-            )
-            MapControlButton(
-                icon = MiuixIcons.Symbol.Location.toImageVector(),
-                contentDescription = "定位真实位置",
-                backdrop = mapBackdrop,
-                loading = locatingReal,
-                onClick = requestRealLocate
-            )
+            Row(
+                modifier = Modifier.padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MapControlButton(
+                    icon = MiuixIcons.Symbol.Add.toImageVector(),
+                    contentDescription = "放大地图",
+                    onClick = { mapZoomController.zoomIn() }
+                )
+                MapControlButton(
+                    icon = MiuixIcons.Symbol.Remove2.toImageVector(),
+                    contentDescription = "缩小地图",
+                    onClick = { mapZoomController.zoomOut() }
+                )
+                MapControlButton(
+                    icon = MiuixIcons.Symbol.Location.toImageVector(),
+                    contentDescription = "定位真实位置",
+                    loading = locatingReal,
+                    onClick = requestRealLocate
+                )
+            }
         }
         }
 
@@ -959,14 +964,14 @@ fun LocationScreen(
 private fun MapControlButton(
     icon: ImageVector,
     contentDescription: String,
-    backdrop: Backdrop,
     onClick: () -> Unit,
     loading: Boolean = false
 ) {
-    GlassIconButton(
+    IconButton(
         onClick = { if (!loading) onClick() },
-        backdrop = backdrop,
-        size = 44.dp
+        enabled = !loading,
+        minWidth = 44.dp,
+        minHeight = 44.dp
     ) {
         if (loading) {
             InfiniteProgressIndicator(
