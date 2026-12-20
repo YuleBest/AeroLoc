@@ -108,12 +108,12 @@ private fun Modifier.settingsPage(
     .padding(top = 8.dp, bottom = 20.dp)
 
 @Composable
-private fun SettingsItemIcon(symbol: VariableSymbol) {
+private fun SettingsItemIcon(symbol: VariableSymbol, endPadding: Dp = 8.dp) {
     Icon(
         imageVector = remember(symbol) { symbol.toImageVector() },
         contentDescription = null,
         modifier = Modifier
-            .padding(end = 12.dp)
+            .padding(end = endPadding)
             .size(22.dp),
         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
     )
@@ -267,7 +267,7 @@ fun SettingsApiKeyScreen(
     onBack: () -> Unit
 ) {
     SettingsRoutePage(
-        title = "API Key",
+        title = "图源",
         outerPadding = outerPadding,
         onBack = onBack
     ) { pagePadding, routeBackdrop, scrollBehavior ->
@@ -397,7 +397,7 @@ private fun SettingsRootPage(
             insideMargin = PaddingValues(0.dp)
         ) {
             ArrowPreference(
-                title = "API Key",
+                title = "图源",
                 summary = "地图图源、默认搜索源与高德 / 腾讯自定义 Key",
                 startAction = { SettingsItemIcon(MiuixIcons.Symbol.Key) },
                 onClick = { onNavigate(AppRoute.SettingsApiKey) }
@@ -649,10 +649,10 @@ private fun AppearancePage(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Theme)
+                SettingsItemIcon(MiuixIcons.Symbol.Theme, endPadding = 16.dp)
                 GlassSegmentedTabRow(
                     tabs = listOf("跟随系统", "浅色", "深色"),
                     selectedIndex = selectedIdx,
@@ -671,8 +671,8 @@ private fun AppearancePage(
         }
 
         SectionGroup(
-            title = "动态取色",
-            footer = "开启后使用系统壁纸颜色（Monet）生成 Miuix 配色；调色板风格与颜色规范仅对动态取色生效。"
+            title = "动态配色",
+            footer = "开启后使用系统壁纸颜色（Monet）生成 Miuix 配色；调色板风格与颜色规范仅对动态取色生效。Material 2025 仅支持 TonalSpot、Neutral、Vibrant 与 Expressive，其他风格会自动降级为 Material 2021。"
         ) {
             SwitchPreference(
                 title = "Monet 动态取色",
@@ -681,12 +681,6 @@ private fun AppearancePage(
                 onCheckedChange = { AeroLocRepository.setMonetEnabled(it) },
                 startAction = { SettingsItemIcon(MiuixIcons.Symbol.Wallpaper) }
             )
-        }
-
-        SectionGroup(
-            title = "动态配色风格",
-            footer = "Material 2025 仅支持 TonalSpot、Neutral、Vibrant 与 Expressive；其他风格会自动降级为 Material 2021。"
-        ) {
             SelectionDropdown(
                 title = "调色板风格",
                 summary = "动态取色使用的 Material 调色板",
@@ -781,7 +775,7 @@ private fun ApiKeyPage(
                     .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Key)
+                SettingsItemIcon(MiuixIcons.Symbol.Key, endPadding = 16.dp)
                 AeroTextField(
                     modifier = Modifier.weight(1f),
                     value = amapKeyDraft,
@@ -798,7 +792,7 @@ private fun ApiKeyPage(
                     .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Key)
+                SettingsItemIcon(MiuixIcons.Symbol.Key, endPadding = 16.dp)
                 AeroTextField(
                     modifier = Modifier.weight(1f),
                     value = tencentKeyDraft,
@@ -815,7 +809,7 @@ private fun ApiKeyPage(
                     .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SettingsItemIcon(MiuixIcons.Symbol.Key)
+                SettingsItemIcon(MiuixIcons.Symbol.Key, endPadding = 16.dp)
                 AeroTextField(
                     modifier = Modifier.weight(1f),
                     value = tencentSdkKeyDraft,

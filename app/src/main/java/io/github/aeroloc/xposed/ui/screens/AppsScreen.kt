@@ -163,7 +163,8 @@ fun AppsScreen(
         modifier = Modifier.fillMaxSize(),
         pullToRefreshState = pullToRefreshState,
         contentPadding = listContentPadding,
-        topAppBarScrollBehavior = scrollBehavior
+        topAppBarScrollBehavior = scrollBehavior,
+        refreshTexts = emptyList()
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

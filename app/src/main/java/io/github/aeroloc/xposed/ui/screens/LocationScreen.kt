@@ -739,6 +739,70 @@ fun LocationScreen(
                             }
                         }
 
+                        // Favorite Locations List
+                        SectionGroup(title = "收藏地点 (${favorites.size})", glass = true) {
+                            if (favorites.isEmpty()) {
+                                AeroListItem(
+                                    title = "暂无收藏地点",
+                                    summary = "点击上方“收藏当前点”按钮保存常用位置"
+                                )
+                            } else {
+                                favorites.forEachIndexed { idx, fav ->
+                                    val favDisplayPt = if (coordSystem == CoordSystem.GCJ02) {
+                                        CoordTransform.wgs84ToGcj02(fav.latitude, fav.longitude)
+                                    } else {
+                                        LatLng(fav.latitude, fav.longitude)
+                                    }
+                                    AeroListItem(
+                                        onClick = {
+                                            AeroLocRepository.updateLiveCoordinates(
+                                                fav.latitude,
+                                                fav.longitude,
+                                                fav.altitude,
+                                                forceLocalFlush = true
+                                            )
+                                            onShowMessage("已切换至 ${fav.name}")
+                                        },
+                                        onLongClick = {
+                                            editFavId = fav.id
+                                            editFavName = fav.name
+                                            editFavLat = String.format(Locale.US, "%.6f", favDisplayPt.lat)
+                                            editFavLng = String.format(Locale.US, "%.6f", favDisplayPt.lng)
+                                            editFavAlt = String.format(Locale.US, "%.1f", fav.altitude)
+                                        },
+                                        title = fav.name,
+                                        titleColor = MiuixTheme.colorScheme.onSurface,
+                                        summaryContent = {
+                                            Text(
+                                                text = String.format(
+                                                    Locale.US,
+                                                    "%.5f, %.5f · %.0fm (%s)",
+                                                    favDisplayPt.lat,
+                                                    favDisplayPt.lng,
+                                                    fav.altitude,
+                                                    coordSystem.label
+                                                ),
+                                                style = tabularCompactStyle(),
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                            )
+                                        },
+                                        trailing = {
+                                            IconButton(
+                                                onClick = { AeroLocRepository.removeFavorite(fav.id) }
+                                            ) {
+                                                Icon(
+                                                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
+                                                    contentDescription = "删除收藏",
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
                         // Manual Coordinate Input + WGS-84 / GCJ-02 Toggle (2+1 layout)
                         SectionGroup(
                             title = "手动精确坐标",
@@ -828,70 +892,6 @@ fun LocationScreen(
                                 }
                             ) {
                                 Text("应用坐标", maxLines = 1)
-                            }
-                        }
-
-                        // Favorite Locations List
-                        SectionGroup(title = "收藏地点 (${favorites.size})", glass = true) {
-                            if (favorites.isEmpty()) {
-                                AeroListItem(
-                                    title = "暂无收藏地点",
-                                    summary = "点击上方“收藏当前点”按钮保存常用位置"
-                                )
-                            } else {
-                                favorites.forEachIndexed { idx, fav ->
-                                    val favDisplayPt = if (coordSystem == CoordSystem.GCJ02) {
-                                        CoordTransform.wgs84ToGcj02(fav.latitude, fav.longitude)
-                                    } else {
-                                        LatLng(fav.latitude, fav.longitude)
-                                    }
-                                    AeroListItem(
-                                        onClick = {
-                                            AeroLocRepository.updateLiveCoordinates(
-                                                fav.latitude,
-                                                fav.longitude,
-                                                fav.altitude,
-                                                forceLocalFlush = true
-                                            )
-                                            onShowMessage("已切换至 ${fav.name}")
-                                        },
-                                        onLongClick = {
-                                            editFavId = fav.id
-                                            editFavName = fav.name
-                                            editFavLat = String.format(Locale.US, "%.6f", favDisplayPt.lat)
-                                            editFavLng = String.format(Locale.US, "%.6f", favDisplayPt.lng)
-                                            editFavAlt = String.format(Locale.US, "%.1f", fav.altitude)
-                                        },
-                                        title = fav.name,
-                                        titleColor = MiuixTheme.colorScheme.onSurface,
-                                        summaryContent = {
-                                            Text(
-                                                text = String.format(
-                                                    Locale.US,
-                                                    "%.5f, %.5f · %.0fm (%s)",
-                                                    favDisplayPt.lat,
-                                                    favDisplayPt.lng,
-                                                    fav.altitude,
-                                                    coordSystem.label
-                                                ),
-                                                style = tabularCompactStyle(),
-                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                            )
-                                        },
-                                        trailing = {
-                                            IconButton(
-                                                onClick = { AeroLocRepository.removeFavorite(fav.id) }
-                                            ) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
-                                                    contentDescription = "删除收藏",
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions
-                                                )
-                                            }
-                                        }
-                                    )
-                                }
                             }
                         }
                     }
