@@ -3,6 +3,7 @@ package io.github.aeroloc.xposed.ui.components
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,8 @@ import com.tencent.tencentmap.mapsdk.maps.model.BitmapDescriptorFactory
 import com.tencent.tencentmap.mapsdk.maps.model.LatLng as TencentLatLng
 import com.tencent.tencentmap.mapsdk.maps.model.Marker
 import com.tencent.tencentmap.mapsdk.maps.model.MarkerOptions
+import com.tencent.tencentmap.mapsdk.maps.model.SimpleMapGestureListener
+import com.tencent.tencentmap.mapsdk.maps.model.TencentMapGestureListener
 import io.github.aeroloc.xposed.model.CoordTransform
 import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.LatLng
@@ -39,11 +42,17 @@ import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private const val MAP_SINGLE_TAP_DELAY_MS = 350L
+private const val MAP_DOUBLE_TAP_SUPPRESS_MS = 350L
+
 private class TencentMapHolder {
     var map: TencentMap? = null
     var marker: Marker? = null
     var lastCenteredWgs: LatLng? = null
     var lastDark: Boolean? = null
+    var pendingTapRunnable: Runnable? = null
+    var suppressTapUntil: Long = 0L
+    var gestureListener: TencentMapGestureListener? = null
 }
 
 private fun centerProportion(mapHeightPx: Int, bottomInsetPx: Int): Float {
@@ -139,6 +148,12 @@ fun TencentMapView(
         }
         onDispose {
             lifecycle.removeObserver(observer)
+            holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
+            holder.pendingTapRunnable = null
+            holder.gestureListener?.let { listener ->
+                runCatching { holder.map?.removeTencentMapGestureListener(listener) }
+            }
+            holder.gestureListener = null
             runCatching { mapView.onPause() }
             runCatching { mapView.onStop() }
             runCatching { mapView.onDestroy() }
@@ -198,10 +213,43 @@ fun TencentMapView(
                     centerProportion(mapView.height, latestBottomInsetPx)
                 )
 
+                // Tencent SDK reports the first tap immediately even when it becomes a double tap.
+                // Delay single-tap confirmation and cancel it on a second tap / double tap.
+                val gestureListener = object : SimpleMapGestureListener() {
+                    override fun onDown(x: Float, y: Float): Boolean {
+                        // Any new touch down means a pending single-tap confirmation is no longer final.
+                        holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
+                        holder.pendingTapRunnable = null
+                        return false
+                    }
+
+                    override fun onDoubleTap(x: Float, y: Float): Boolean {
+                        holder.suppressTapUntil =
+                            SystemClock.uptimeMillis() + MAP_DOUBLE_TAP_SUPPRESS_MS
+                        holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
+                        holder.pendingTapRunnable = null
+                        // Return false so the SDK keeps its native double-tap zoom behavior.
+                        return false
+                    }
+                }
+                holder.gestureListener = gestureListener
+                map.addTencentMapGestureListener(gestureListener)
+
                 map.setOnMapClickListener { latLng ->
+                    if (SystemClock.uptimeMillis() < holder.suppressTapUntil) {
+                        return@setOnMapClickListener
+                    }
                     val wgs = CoordTransform.gcj02ToWgs84(latLng.latitude, latLng.longitude)
                     if (CoordValidator.isValidLat(wgs.lat) && CoordValidator.isValidLng(wgs.lng)) {
-                        latestOnMapTap(wgs.lat, wgs.lng)
+                        holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
+                        val runnable = Runnable {
+                            holder.pendingTapRunnable = null
+                            if (SystemClock.uptimeMillis() >= holder.suppressTapUntil) {
+                                latestOnMapTap(wgs.lat, wgs.lng)
+                            }
+                        }
+                        holder.pendingTapRunnable = runnable
+                        mainHandler.postDelayed(runnable, MAP_SINGLE_TAP_DELAY_MS)
                     }
                 }
 
