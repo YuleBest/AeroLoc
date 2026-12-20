@@ -1,12 +1,11 @@
 package io.github.aeroloc.xposed.ui.screens
 
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,16 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,30 +33,33 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.itos.coui.button.Button as CouiButton
-import com.itos.coui.button.CouiButtonStyle
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Divider as CouiDivider
-import com.itos.coui.layout.Group as CouiGroup
-import com.itos.coui.layout.Item as CouiItem
-import com.itos.coui.progressbar.ProgressBar as CouiProgressBar
-import com.itos.coui.scroll.couiVerticalScroll
-import com.itos.coui.segmentbutton.SegmentedControl
-import com.itos.coui.slider.Slider as CouiSlider
-import com.itos.coui.theme.CouiTheme
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.engine.RouteSimulator
 import io.github.aeroloc.xposed.model.LoopMode
 import io.github.aeroloc.xposed.model.SpeedPreset
 import io.github.aeroloc.xposed.model.TileProvider
+import io.github.aeroloc.xposed.ui.components.AeroListItem
+import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
+import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.MapPickerWebView
 import io.github.aeroloc.xposed.ui.components.SelectionDropdown
+import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
+import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
 import io.github.aeroloc.xposed.ui.theme.TabularMonoStyle
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 @Composable
@@ -68,8 +67,7 @@ fun RouteScreen(
     contentPadding: PaddingValues,
     onShowMessage: (String) -> Unit
 ) {
-    val isDark = CouiTheme.isDark
-    val pageColors = CouiPageDefaults.themeColors()
+    val isDark = LocalAeroLocDark.current
 
     val config by AeroLocRepository.config.collectAsState()
     val tileProvider by AeroLocRepository.tileProvider.collectAsState()
@@ -97,18 +95,18 @@ fun RouteScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .couiVerticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(top = 8.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // 1. Route Telemetry Hero Card
         GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 12.dp),
             elevated = true,
-            contentPadding = 18.dp
+            contentPadding = 16.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -130,11 +128,11 @@ fun RouteScreen(
                 Text(
                     text = String.format(Locale.US, "总长 %.0f m", totalMeters),
                     style = TabularCompactStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -144,43 +142,35 @@ fun RouteScreen(
                     Text(
                         text = String.format(Locale.US, "%.1f m/s", speedDraft),
                         style = TabularDisplayStyle,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MiuixTheme.colorScheme.onSurface
                     )
                     Text(
                         text = String.format(Locale.US, "%.1f km/h · %s", speedDraft * 3.6f, loopMode.label),
                         style = TabularCompactStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
                 Text(
                     text = "${(routeState.progress * 100).toInt()}%",
                     style = TabularMonoStyle,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MiuixTheme.colorScheme.primary
                 )
             }
 
             Spacer(Modifier.height(10.dp))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                CouiProgressBar(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(24.dp)
-                        .semantics { contentDescription = "轨迹进度" },
-                    progress = routeState.progress,
-                    playing = routeState.isRunning && !routeState.isPaused
-                )
-            } else {
-                LinearProgressIndicator(
-                    progress = { routeState.progress },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            LinearProgressIndicator(
+                progress = { routeState.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "轨迹进度" },
+                height = 8.dp
+            )
 
             if (isWaypointsLocked) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "轨迹运行中，停止后可编辑航点",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = AtmosphericTokens.statusWarning(isDark)
                 )
             }
@@ -188,11 +178,11 @@ fun RouteScreen(
             Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                CouiButton(
+                AeroPrimaryButton(
                     modifier = Modifier.weight(1f),
-                    style = CouiButtonStyle.Primary,
                     enabled = waypoints.size >= 2,
                     onClick = {
                         val wasRunning = routeState.isRunning
@@ -223,28 +213,24 @@ fun RouteScreen(
                     )
                 }
 
-                CouiButton(
-                    style = CouiButtonStyle.Secondary,
-                    contentPadding = PaddingValues(0.dp),
-                    enabled = routeState.isRunning,
+                IconButton(
                     onClick = {
                         RouteSimulator.stop()
                         onShowMessage("已停止轨迹模拟")
-                    }
+                    },
+                    enabled = routeState.isRunning
                 ) {
-                    Icon(Icons.Filled.Stop, contentDescription = "停止", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Stop, contentDescription = "停止", modifier = Modifier.size(20.dp))
                 }
 
-                CouiButton(
-                    style = CouiButtonStyle.Secondary,
-                    contentPadding = PaddingValues(0.dp),
-                    enabled = !isWaypointsLocked,
+                IconButton(
                     onClick = {
                         AeroLocRepository.addWaypoint(config.latitude, config.longitude)
                         onShowMessage("已将当前坐标加入航点")
-                    }
+                    },
+                    enabled = !isWaypointsLocked
                 ) {
-                    Icon(Icons.Filled.AddLocationAlt, contentDescription = "加入当前点", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.AddLocationAlt, contentDescription = "加入当前点", modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -253,30 +239,18 @@ fun RouteScreen(
         GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentPadding = 12.dp
+                .padding(horizontal = 12.dp),
+            contentPadding = 10.dp
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "地图图源",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                SelectionDropdown(
-                    modifier = Modifier.weight(1f),
-                    options = TileProvider.entries.toList(),
-                    selected = tileProvider,
-                    optionLabel = { it.label },
-                    onSelect = { AeroLocRepository.setTileProvider(it) }
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+            SelectionDropdown(
+                title = "地图图源",
+                modifier = Modifier.fillMaxWidth(),
+                options = TileProvider.entries.toList(),
+                selected = tileProvider,
+                optionLabel = { it.label },
+                onSelect = { AeroLocRepository.setTileProvider(it) }
+            )
+            Spacer(Modifier.height(8.dp))
             MapPickerWebView(
                 latitudeWgs84 = config.latitude,
                 longitudeWgs84 = config.longitude,
@@ -305,37 +279,36 @@ fun RouteScreen(
         }
 
         // 3. Speed & Loop Mode Controls
-        CouiGroup(
-            title = "速度与循环策略",
-            colors = pageColors
-        ) {
-            SegmentedControl(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                labels = SpeedPreset.entries.map { it.label },
-                selectedIndex = activePresetIndex.coerceAtLeast(0),
-                onSelected = { idx ->
+        SectionGroup(title = "速度与循环策略") {
+            TabRow(
+                tabs = SpeedPreset.entries.map { it.label },
+                selectedTabIndex = activePresetIndex.coerceAtLeast(0),
+                onTabSelected = { idx ->
                     SpeedPreset.entries.getOrNull(idx)?.let {
                         speedDraft = it.speedMps
                         AeroLocRepository.setRouteSpeedMps(it.speedMps)
                     }
-                }
+                },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
             )
-            CouiDivider()
+            HorizontalDivider()
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("自定义速度", color = pageColors.title, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "自定义速度",
+                        color = MiuixTheme.colorScheme.onSurface,
+                        style = MiuixTheme.textStyles.body1
+                    )
                     Text(
                         text = String.format(Locale.US, "%.1f m/s (%.1f km/h)", speedDraft, speedDraft * 3.6f),
                         style = TabularCompactStyle,
-                        color = pageColors.summary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
-                CouiSlider(
+                Slider(
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics { contentDescription = "自定义速度滑块" },
@@ -345,78 +318,67 @@ fun RouteScreen(
                     valueRange = 0.5f..30f
                 )
             }
-            CouiDivider()
-            SegmentedControl(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                labels = LoopMode.entries.map { it.label },
-                selectedIndex = loopMode.ordinal,
-                onSelected = { idx ->
+            HorizontalDivider()
+            TabRow(
+                tabs = LoopMode.entries.map { it.label },
+                selectedTabIndex = loopMode.ordinal,
+                onTabSelected = { idx ->
                     LoopMode.entries.getOrNull(idx)?.let { AeroLocRepository.setLoopMode(it) }
-                }
+                },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
             )
         }
 
         // 4. Waypoints List
-        CouiGroup(
+        SectionGroup(
             title = "航点列表 (${waypoints.size})",
             footer = if (isWaypointsLocked) {
                 "轨迹运行中，停止后可编辑航点。"
             } else {
                 "在上方地图直接点击即可依次追加航点，至少 2 个航点后可启动插值模拟。"
-            },
-            colors = pageColors
+            }
         ) {
             if (waypoints.isEmpty()) {
-                CouiItem(
-                    title = { Text("尚未添加航点", color = pageColors.summary) },
-                    summary = { Text("点击上方地图或“+”按钮添加路径节点", color = pageColors.summary) }
+                AeroListItem(
+                    title = "尚未添加航点",
+                    summary = "点击上方地图或“+”按钮添加路径节点"
                 )
             } else {
                 waypoints.forEachIndexed { idx, wp ->
-                    CouiItem(
-                        title = {
-                            Text(
-                                "#${idx + 1} ${wp.label}",
-                                color = pageColors.title,
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
-                        summary = {
+                    AeroListItem(
+                        title = "#${idx + 1} ${wp.label}",
+                        titleColor = MiuixTheme.colorScheme.onSurface,
+                        summaryContent = {
                             Text(
                                 String.format(Locale.US, "%.6f, %.6f", wp.latitude, wp.longitude),
                                 style = TabularCompactStyle,
-                                color = pageColors.summary
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
                         },
                         trailing = {
-                            CouiButton(
-                                style = CouiButtonStyle.Transparent,
-                                contentPadding = PaddingValues(0.dp),
-                                enabled = !isWaypointsLocked,
-                                onClick = { AeroLocRepository.removeWaypoint(wp.id) }
+                            IconButton(
+                                onClick = { AeroLocRepository.removeWaypoint(wp.id) },
+                                enabled = !isWaypointsLocked
                             ) {
                                 Icon(
                                     Icons.Filled.DeleteOutline,
                                     contentDescription = "删除航点",
                                     modifier = Modifier.size(20.dp),
-                                    tint = if (isWaypointsLocked) pageColors.summary.copy(alpha = 0.35f) else pageColors.summary
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                                 )
                             }
                         }
                     )
-                    if (idx < waypoints.lastIndex) CouiDivider()
+                    if (idx < waypoints.lastIndex) HorizontalDivider()
                 }
-                CouiDivider()
+                HorizontalDivider()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    CouiButton(
-                        style = CouiButtonStyle.Secondary,
+                    AeroSecondaryButton(
                         enabled = !isWaypointsLocked,
                         onClick = {
                             AeroLocRepository.clearWaypoints()
@@ -430,16 +392,24 @@ fun RouteScreen(
         }
 
         // 5. Floating Joystick Preferences
-        CouiGroup(
-            title = "悬浮摇杆外观",
-            colors = pageColors
-        ) {
+        SectionGroup(title = "悬浮摇杆外观") {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("悬浮窗不透明度", color = pageColors.title, style = MaterialTheme.typography.bodyMedium)
-                    Text("${(opacityDraft * 100).toInt()}%", style = TabularCompactStyle, color = pageColors.summary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "悬浮窗不透明度",
+                        color = MiuixTheme.colorScheme.onSurface,
+                        style = MiuixTheme.textStyles.body1
+                    )
+                    Text(
+                        text = "${(opacityDraft * 100).toInt()}%",
+                        style = TabularCompactStyle,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
                 }
-                CouiSlider(
+                Slider(
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics { contentDescription = "悬浮窗不透明度" },
@@ -449,11 +419,22 @@ fun RouteScreen(
                     valueRange = 0.35f..1.0f
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("摇杆盘尺寸", color = pageColors.title, style = MaterialTheme.typography.bodyMedium)
-                    Text("${sizeDraft.toInt()} dp", style = TabularCompactStyle, color = pageColors.summary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "摇杆盘尺寸",
+                        color = MiuixTheme.colorScheme.onSurface,
+                        style = MiuixTheme.textStyles.body1
+                    )
+                    Text(
+                        text = "${sizeDraft.toInt()} dp",
+                        style = TabularCompactStyle,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
                 }
-                CouiSlider(
+                Slider(
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics { contentDescription = "摇杆盘尺寸" },

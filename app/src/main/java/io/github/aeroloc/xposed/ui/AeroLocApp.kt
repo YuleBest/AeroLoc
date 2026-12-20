@@ -6,8 +6,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,14 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Scaffold as CouiScaffold
-import com.itos.coui.layout.rememberCouiImeInsets
-import com.itos.coui.menu.ProvideCouiMenuBackdrop
-import com.itos.coui.topappbar.CouiTopAppBarDefaults
-import com.itos.coui.topappbar.TopAppBar as CouiTopAppBar
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.ui.components.AeroLocBottomBar
 import io.github.aeroloc.xposed.ui.components.AeroLocTab
@@ -33,6 +25,9 @@ import io.github.aeroloc.xposed.ui.screens.EngineScreen
 import io.github.aeroloc.xposed.ui.screens.LocationScreen
 import io.github.aeroloc.xposed.ui.screens.RouteScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AeroLocApp() {
@@ -55,62 +50,53 @@ fun AeroLocApp() {
     }
 
     AeroLocTheme(darkModeOverride = darkModeOverride) {
-        val pageBackground = CouiPageDefaults.themeColors().background
+        val pageBackground = MiuixTheme.colorScheme.surface
 
-        // Opaque root container for ProvideCouiMenuBackdrop
-        ProvideCouiMenuBackdrop { windowSource ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(pageBackground)
-                    .then(windowSource)
-                    .windowInsetsPadding(rememberCouiImeInsets())
-            ) {
-                CouiScaffold(
-                    containerColor = pageBackground,
-                    topBar = {
-                        if (selectedTab != AeroLocTab.LOCATION) {
-                            CouiTopAppBar(
-                                title = {
-                                    Text(
-                                        when (selectedTab) {
-                                            AeroLocTab.ROUTE -> "轨迹与摇杆"
-                                            AeroLocTab.APPS -> "目标应用分流"
-                                            AeroLocTab.ENGINE -> "API 102 引擎"
-                                            else -> "AeroLoc"
-                                        }
-                                    )
-                                },
-                                colors = CouiTopAppBarDefaults.colors(backgroundColor = Color.Transparent)
-                            )
-                        }
-                    },
-                    bottomBar = {
-                        AeroLocBottomBar(
-                            selectedTab = selectedTab,
-                            onSelectTab = { selectedTab = it }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(pageBackground)
+                .imePadding()
+        ) {
+            Scaffold(
+                containerColor = pageBackground,
+                topBar = {
+                    if (selectedTab != AeroLocTab.LOCATION) {
+                        SmallTopAppBar(
+                            title = when (selectedTab) {
+                                AeroLocTab.ROUTE -> "轨迹与摇杆"
+                                AeroLocTab.APPS -> "目标应用分流"
+                                AeroLocTab.ENGINE -> "API 102 引擎"
+                                else -> "AeroLoc"
+                            }
                         )
                     }
-                ) { contentPadding ->
-                    AtmosphericBackground(modifier = Modifier.fillMaxSize()) {
-                        when (selectedTab) {
-                            AeroLocTab.LOCATION -> LocationScreen(
-                                contentPadding = contentPadding,
-                                onShowMessage = showMessage
-                            )
-                            AeroLocTab.ROUTE -> RouteScreen(
-                                contentPadding = contentPadding,
-                                onShowMessage = showMessage
-                            )
-                            AeroLocTab.APPS -> AppsScreen(
-                                contentPadding = contentPadding,
-                                onShowMessage = showMessage
-                            )
-                            AeroLocTab.ENGINE -> EngineScreen(
-                                contentPadding = contentPadding,
-                                onShowMessage = showMessage
-                            )
-                        }
+                },
+                bottomBar = {
+                    AeroLocBottomBar(
+                        selectedTab = selectedTab,
+                        onSelectTab = { selectedTab = it }
+                    )
+                }
+            ) { contentPadding ->
+                AtmosphericBackground(modifier = Modifier.fillMaxSize()) {
+                    when (selectedTab) {
+                        AeroLocTab.LOCATION -> LocationScreen(
+                            contentPadding = contentPadding,
+                            onShowMessage = showMessage
+                        )
+                        AeroLocTab.ROUTE -> RouteScreen(
+                            contentPadding = contentPadding,
+                            onShowMessage = showMessage
+                        )
+                        AeroLocTab.APPS -> AppsScreen(
+                            contentPadding = contentPadding,
+                            onShowMessage = showMessage
+                        )
+                        AeroLocTab.ENGINE -> EngineScreen(
+                            contentPadding = contentPadding,
+                            onShowMessage = showMessage
+                        )
                     }
                 }
             }

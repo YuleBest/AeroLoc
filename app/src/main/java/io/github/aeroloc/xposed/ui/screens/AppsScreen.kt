@@ -3,7 +3,6 @@ package io.github.aeroloc.xposed.ui.screens
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,13 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EditLocationAlt
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,35 +30,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.itos.coui.button.Button as CouiButton
-import com.itos.coui.button.CouiButtonStyle
-import com.itos.coui.dialog.CouiDialogAction
-import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.dialog.Dialog as CouiDialog
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Divider as CouiDivider
-import com.itos.coui.layout.Group as CouiGroup
-import com.itos.coui.layout.Item as CouiItem
-import com.itos.coui.menu.rememberCouiWindowBackdrop
-import com.itos.coui.scroll.rememberCouiOverscrollEffect
-import com.itos.coui.switch.Switch as CouiSwitch
-import com.itos.coui.textfield.UnderlinedTextField
-import com.itos.coui.theme.CouiTheme
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.AppOverride
 import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.InstalledAppInfo
+import io.github.aeroloc.xposed.ui.components.AeroListItem
+import io.github.aeroloc.xposed.ui.components.AeroTextField
+import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 @Composable
@@ -73,7 +67,6 @@ fun AppsScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val pageColors = CouiPageDefaults.themeColors()
     val config by AeroLocRepository.config.collectAsState()
 
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
@@ -88,11 +81,6 @@ fun AppsScreen(
     var latDraft by remember { mutableStateOf("") }
     var lngDraft by remember { mutableStateOf("") }
     var altDraft by remember { mutableStateOf("") }
-
-    val windowBackdrop = rememberCouiWindowBackdrop()
-    val dialogMaterial = if (CouiDialogDefaults.isMaterialSupported() && windowBackdrop != null) {
-        CouiDialogDefaults.material(CouiTheme.isDark)
-    } else null
 
     // Reload installed apps automatically whenever returning to the app
     DisposableEffect(lifecycleOwner) {
@@ -151,35 +139,27 @@ fun AppsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding(),
-            bottom = contentPadding.calculateBottomPadding() + 16.dp
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 20.dp
         ),
-        overscrollEffect = rememberCouiOverscrollEffect(),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         // 1. Search, Refresh & System App Toggle
         item(key = "app_filter") {
-            CouiGroup(
-                title = "目标应用分流 (${config.targetPackages.size} 已生效)",
-                colors = pageColors
-            ) {
+            SectionGroup(title = "目标应用分流 (${config.targetPackages.size} 已生效)") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 8.dp),
+                        .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    UnderlinedTextField(
+                    AeroTextField(
                         modifier = Modifier.weight(1f),
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = "搜索应用名称或包名…",
-                        minLines = 1,
-                        maxLines = 1
+                        label = "搜索应用名称或包名…"
                     )
-                    CouiButton(
-                        style = CouiButtonStyle.Transparent,
-                        contentPadding = PaddingValues(0.dp),
+                    IconButton(
                         onClick = {
                             reloadTrigger++
                             onShowMessage("已刷新已安装应用列表")
@@ -189,51 +169,36 @@ fun AppsScreen(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = "刷新应用列表",
                             modifier = Modifier.size(20.dp),
-                            tint = pageColors.summary
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                         )
                     }
                 }
-                CouiItem(
-                    title = { Text("显示系统应用", color = pageColors.title) },
-                    trailing = {
-                        CouiSwitch(
-                            checked = showSystemApps,
-                            onCheckedChange = { showSystemApps = it }
-                        )
-                    }
+                HorizontalDivider()
+                SwitchPreference(
+                    title = "显示系统应用",
+                    checked = showSystemApps,
+                    onCheckedChange = { showSystemApps = it }
                 )
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(4.dp))
         }
 
         // 2. Installed Apps List Header
         item(key = "apps_list_header") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "已安装应用 (${filteredApps.size})",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = pageColors.summary
-                )
-            }
+            SmallTitle(text = "已安装应用 (${filteredApps.size})")
         }
 
         if (filteredApps.isEmpty()) {
             item(key = "apps_empty") {
-                Column(
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(pageColors.card)
+                        .padding(horizontal = 12.dp),
+                    insideMargin = PaddingValues(0.dp)
                 ) {
-                    CouiItem(
-                        title = { Text("没有匹配的应用", color = pageColors.summary) }
+                    AeroListItem(
+                        title = "没有匹配的应用",
+                        titleColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
             }
@@ -241,42 +206,26 @@ fun AppsScreen(
             itemsIndexed(
                 items = filteredApps,
                 key = { _, app -> app.packageName }
-            ) { idx, app ->
-                val isFirst = idx == 0
-                val isLast = idx == filteredApps.lastIndex
-                val rowShape = when {
-                    isFirst && isLast -> RoundedCornerShape(22.dp)
-                    isFirst -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-                    isLast -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
-                    else -> RoundedCornerShape(0.dp)
-                }
+            ) { _, app ->
                 val isTargeted = config.targetPackages.contains(app.packageName)
                 val override = config.appOverrides[app.packageName]
 
-                Column(
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .clip(rowShape)
-                        .background(pageColors.card)
+                        .padding(horizontal = 12.dp, vertical = 3.dp),
+                    insideMargin = PaddingValues(0.dp)
                 ) {
-                    CouiItem(
-                        title = {
-                            Text(
-                                text = app.appName,
-                                color = pageColors.title,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        summary = {
+                    AeroListItem(
+                        title = app.appName,
+                        titleColor = MiuixTheme.colorScheme.onSurface,
+                        summaryContent = {
                             Column {
                                 Text(
                                     text = app.packageName,
-                                    color = pageColors.summary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1
                                 )
                                 if (override != null) {
                                     Text(
@@ -287,16 +236,14 @@ fun AppsScreen(
                                             override.longitude
                                         ),
                                         style = TabularCompactStyle,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MiuixTheme.colorScheme.primary
                                     )
                                 }
                             }
                         },
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CouiButton(
-                                    style = CouiButtonStyle.Transparent,
-                                    contentPadding = PaddingValues(0.dp),
+                                IconButton(
                                     onClick = {
                                         editingPkg = app.packageName
                                         editingAppName = app.appName
@@ -322,10 +269,14 @@ fun AppsScreen(
                                         Icons.Filled.EditLocationAlt,
                                         contentDescription = "独立坐标覆盖",
                                         modifier = Modifier.size(20.dp),
-                                        tint = if (override != null) MaterialTheme.colorScheme.primary else pageColors.summary
+                                        tint = if (override != null) {
+                                            MiuixTheme.colorScheme.primary
+                                        } else {
+                                            MiuixTheme.colorScheme.onSurfaceVariantActions
+                                        }
                                     )
                                 }
-                                CouiSwitch(
+                                Switch(
                                     checked = isTargeted,
                                     onCheckedChange = { checked ->
                                         AeroLocRepository.toggleTargetPackage(app.packageName, checked)
@@ -334,88 +285,88 @@ fun AppsScreen(
                             }
                         }
                     )
-                    if (!isLast) CouiDivider()
                 }
             }
         }
     }
 
     // Persistent Per-App Coordinate Override Dialog
-    CouiDialog(
-        visible = overrideDialogVisible,
-        onDismissRequest = { overrideDialogVisible = false },
+    OverlayDialog(
+        show = overrideDialogVisible,
         title = "独立坐标 · $editingAppName",
-        message = "为 $editingPkg 设定专属 WGS-84 坐标（全部留空或清除则跟随全局坐标）。",
-        content = {
-            Column {
-                UnderlinedTextField(
-                    value = latDraft,
-                    onValueChange = { latDraft = it },
-                    title = "纬度 (WGS-84)",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(vertical = 8.dp)
+        summary = "为 $editingPkg 设定专属 WGS-84 坐标（全部留空或清除则跟随全局坐标）。",
+        onDismissRequest = { overrideDialogVisible = false }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AeroTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = latDraft,
+                onValueChange = { latDraft = it },
+                label = "纬度 (WGS-84)"
+            )
+            Spacer(Modifier.height(8.dp))
+            AeroTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = lngDraft,
+                onValueChange = { lngDraft = it },
+                label = "经度 (WGS-84)"
+            )
+            Spacer(Modifier.height(8.dp))
+            AeroTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = altDraft,
+                onValueChange = { altDraft = it },
+                label = "海拔 (米)"
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    text = if (config.appOverrides.containsKey(editingPkg)) "清除覆盖" else "取消",
+                    onClick = {
+                        if (config.appOverrides.containsKey(editingPkg)) {
+                            AeroLocRepository.removeAppOverride(editingPkg)
+                            onShowMessage("已清除 $editingAppName 的独立坐标")
+                        }
+                        overrideDialogVisible = false
+                    }
                 )
-                UnderlinedTextField(
-                    value = lngDraft,
-                    onValueChange = { lngDraft = it },
-                    title = "经度 (WGS-84)",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(vertical = 8.dp)
+                Spacer(Modifier.size(8.dp))
+                TextButton(
+                    text = "保存覆盖",
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = {
+                        // All three blank clears override cleanly
+                        if (latDraft.isBlank() && lngDraft.isBlank() && altDraft.isBlank()) {
+                            AeroLocRepository.removeAppOverride(editingPkg)
+                            overrideDialogVisible = false
+                            onShowMessage("已清除 $editingAppName 的独立坐标（跟随全局）")
+                            return@TextButton
+                        }
+                        val lat = CoordValidator.parseFiniteDouble(latDraft)
+                        val lng = CoordValidator.parseFiniteDouble(lngDraft)
+                        val alt = CoordValidator.parseFiniteDouble(altDraft)
+                        if (lat == null || !CoordValidator.isValidLat(lat)) {
+                            onShowMessage("请输入有效的纬度 (-90 ~ 90)")
+                            return@TextButton
+                        }
+                        if (lng == null || !CoordValidator.isValidLng(lng)) {
+                            onShowMessage("请输入有效的经度 (-180 ~ 180)")
+                            return@TextButton
+                        }
+                        if (alt == null || !CoordValidator.isValidAlt(alt)) {
+                            onShowMessage("请输入有效的海拔 (-500 ~ 100000 米)")
+                            return@TextButton
+                        }
+                        AeroLocRepository.setAppOverride(AppOverride(editingPkg, lat, lng, alt))
+                        overrideDialogVisible = false
+                        onShowMessage("已保存 $editingAppName 的独立坐标")
+                    }
                 )
-                UnderlinedTextField(
-                    value = altDraft,
-                    onValueChange = { altDraft = it },
-                    title = "海拔 (米)",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                )
-                Spacer(Modifier.height(14.dp))
             }
-        },
-        confirmAction = CouiDialogAction(
-            text = "保存覆盖",
-            onClick = {
-                // All three blank clears override cleanly
-                if (latDraft.isBlank() && lngDraft.isBlank() && altDraft.isBlank()) {
-                    AeroLocRepository.removeAppOverride(editingPkg)
-                    overrideDialogVisible = false
-                    onShowMessage("已清除 $editingAppName 的独立坐标（跟随全局）")
-                    return@CouiDialogAction
-                }
-                val lat = CoordValidator.parseFiniteDouble(latDraft)
-                val lng = CoordValidator.parseFiniteDouble(lngDraft)
-                val alt = CoordValidator.parseFiniteDouble(altDraft)
-                if (lat == null || !CoordValidator.isValidLat(lat)) {
-                    onShowMessage("请输入有效的纬度 (-90 ~ 90)")
-                    return@CouiDialogAction
-                }
-                if (lng == null || !CoordValidator.isValidLng(lng)) {
-                    onShowMessage("请输入有效的经度 (-180 ~ 180)")
-                    return@CouiDialogAction
-                }
-                if (alt == null || !CoordValidator.isValidAlt(alt)) {
-                    onShowMessage("请输入有效的海拔 (-500 ~ 100000 米)")
-                    return@CouiDialogAction
-                }
-                AeroLocRepository.setAppOverride(AppOverride(editingPkg, lat, lng, alt))
-                overrideDialogVisible = false
-                onShowMessage("已保存 $editingAppName 的独立坐标")
-            }
-        ),
-        dismissAction = CouiDialogAction(
-            text = if (config.appOverrides.containsKey(editingPkg)) "清除覆盖" else "取消",
-            onClick = {
-                if (config.appOverrides.containsKey(editingPkg)) {
-                    AeroLocRepository.removeAppOverride(editingPkg)
-                    onShowMessage("已清除 $editingAppName 的独立坐标")
-                }
-                overrideDialogVisible = false
-            }
-        ),
-        material = dialogMaterial,
-        backdrop = windowBackdrop
-    )
+        }
+    }
 }

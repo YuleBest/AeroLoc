@@ -12,12 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,33 +26,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.itos.coui.button.Button as CouiButton
-import com.itos.coui.button.CouiButtonStyle
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Divider as CouiDivider
-import com.itos.coui.layout.Group as CouiGroup
-import com.itos.coui.layout.Item as CouiItem
-import com.itos.coui.scroll.couiVerticalScroll
-import com.itos.coui.segmentbutton.SegmentedControl
-import com.itos.coui.switch.Switch as CouiSwitch
-import com.itos.coui.textfield.UnderlinedTextField
-import com.itos.coui.theme.CouiTheme
 import io.github.aeroloc.xposed.BuildConfig
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.SearchProvider
+import io.github.aeroloc.xposed.ui.components.AeroListItem
+import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
+import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
+import io.github.aeroloc.xposed.ui.components.AeroTextField
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.SelectionDropdown
+import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
+import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun EngineScreen(
     contentPadding: PaddingValues,
     onShowMessage: (String) -> Unit
 ) {
-    val isDark = CouiTheme.isDark
-    val pageColors = CouiPageDefaults.themeColors()
+    val isDark = LocalAeroLocDark.current
     val config by AeroLocRepository.config.collectAsState()
     val status by AeroLocRepository.engineStatus.collectAsState()
     val darkModeOverride by AeroLocRepository.darkModeOverride.collectAsState()
@@ -70,18 +69,18 @@ fun EngineScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .couiVerticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(top = 8.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // 1. Live XposedService API 102 Engine Hero Card
         GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 12.dp),
             elevated = true,
-            contentPadding = 18.dp
+            contentPadding = 16.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -107,29 +106,29 @@ fun EngineScreen(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = if (status.connected) {
                     "${status.frameworkName} ${status.frameworkVersion} (${status.frameworkVersionCode})"
                 } else {
                     "请在 LSPosed 管理器中启用 AeroLoc 并勾选系统框架 (system)"
                 },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MiuixTheme.textStyles.title4,
+                color = MiuixTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · 远程配置 ${if (status.hasRemoteCap) "就绪" else "未知"}",
                 style = TabularCompactStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
 
             status.lastHotReloadMessage?.let { msg ->
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "最近热重载: $msg",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.primary
                 )
             }
 
@@ -137,20 +136,20 @@ fun EngineScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "配置同步异常: ${status.lastSyncError ?: "远程通道不可用"}",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = AtmosphericTokens.statusError(isDark)
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!status.connected) {
-                    CouiButton(
+                    AeroPrimaryButton(
                         modifier = Modifier.weight(1f),
-                        style = CouiButtonStyle.Primary,
                         onClick = {
                             AeroLocRepository.retryServiceRegistration()
                             onShowMessage("已重试连接 XposedService")
@@ -161,9 +160,8 @@ fun EngineScreen(
                         Text("重试连接服务", maxLines = 1)
                     }
                 } else {
-                    CouiButton(
+                    AeroPrimaryButton(
                         modifier = Modifier.weight(1f),
-                        style = CouiButtonStyle.Primary,
                         enabled = status.runningTargets.isNotEmpty(),
                         onClick = {
                             AeroLocRepository.triggerHotReloadAll { msg ->
@@ -177,9 +175,7 @@ fun EngineScreen(
                     }
                 }
 
-                CouiButton(
-                    style = CouiButtonStyle.Secondary,
-                    contentPadding = PaddingValues(0.dp),
+                IconButton(
                     onClick = {
                         if (!status.connected) {
                             AeroLocRepository.retryServiceRegistration()
@@ -189,40 +185,30 @@ fun EngineScreen(
                         onShowMessage("已刷新引擎与进程状态")
                     }
                 ) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "刷新",
+                        tint = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
 
         // 2. Live Hooked Targets (getRunningTargets)
-        CouiGroup(
-            title = "运行中的 Hook 目标进程 (${status.runningTargets.size})",
-            colors = pageColors
-        ) {
+        SectionGroup(title = "运行中的 Hook 目标进程 (${status.runningTargets.size})") {
             if (status.runningTargets.isEmpty()) {
-                CouiItem(
-                    title = { Text("暂无活跃的框架进程", color = pageColors.summary) },
-                    summary = {
-                        Text(
-                            "激活模块并重启系统后，此处将显示 system 与 com.android.phone。",
-                            color = pageColors.summary
-                        )
-                    }
+                AeroListItem(
+                    title = "暂无活跃的框架进程",
+                    summary = "激活模块并重启系统后，此处将显示 system 与 com.android.phone。"
                 )
             } else {
                 status.runningTargets.forEachIndexed { idx, target ->
-                    CouiItem(
-                        title = {
-                            Text(
-                                text = target.processName,
-                                color = pageColors.title,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        },
+                    AeroListItem(
+                        title = target.processName,
+                        titleColor = MiuixTheme.colorScheme.onSurface,
                         trailing = {
-                            CouiButton(
-                                style = CouiButtonStyle.Secondary,
+                            AeroSecondaryButton(
                                 onClick = {
                                     AeroLocRepository.triggerHotReload(target) { msg ->
                                         onShowMessage(msg)
@@ -233,236 +219,153 @@ fun EngineScreen(
                             }
                         }
                     )
-                    if (idx < status.runningTargets.lastIndex) CouiDivider()
+                    if (idx < status.runningTargets.lastIndex) HorizontalDivider()
                 }
             }
         }
 
         // 3. System-Level Anti-Correction Switches
-        CouiGroup(
+        SectionGroup(
             title = "系统级反纠偏开关",
-            footer = "仅在系统层按调用方包名过滤，不注入目标应用。",
-            colors = pageColors
+            footer = "仅在系统层按调用方包名过滤，不注入目标应用。"
         ) {
-            CouiItem(
-                title = { Text("基站定位反纠偏", color = pageColors.title) },
-                summary = {
-                    Text(
-                        "拦截基站广播",
-                        color = pageColors.summary
-                    )
-                },
-                trailing = {
-                    CouiSwitch(
-                        checked = config.blockCellInfo,
-                        onCheckedChange = { checked ->
-                            AeroLocRepository.updateConfig { it.copy(blockCellInfo = checked) }
-                        }
-                    )
+            SwitchPreference(
+                title = "基站定位反纠偏",
+                summary = "拦截基站广播",
+                checked = config.blockCellInfo,
+                onCheckedChange = { checked ->
+                    AeroLocRepository.updateConfig { it.copy(blockCellInfo = checked) }
                 }
             )
-            CouiDivider()
-            CouiItem(
-                title = { Text("Wi-Fi 扫描与连接过滤", color = pageColors.title) },
-                summary = {
-                    Text(
-                        "防止通过周边或当前路由器 BSSID 反推真实位置",
-                        color = pageColors.summary
-                    )
-                },
-                trailing = {
-                    CouiSwitch(
-                        checked = config.blockWifiScan,
-                        onCheckedChange = { checked ->
-                            AeroLocRepository.updateConfig { it.copy(blockWifiScan = checked) }
-                        }
-                    )
+            HorizontalDivider()
+            SwitchPreference(
+                title = "Wi-Fi 扫描与连接过滤",
+                summary = "防止通过周边或当前路由器 BSSID 反推真实位置",
+                checked = config.blockWifiScan,
+                onCheckedChange = { checked ->
+                    AeroLocRepository.updateConfig { it.copy(blockWifiScan = checked) }
                 }
             )
-            CouiDivider()
-            CouiItem(
-                title = { Text("GNSS / NMEA / 卫星状态过滤", color = pageColors.title) },
-                summary = {
-                    Text(
-                        "防止原始坐标与真实星历泄露",
-                        color = pageColors.summary
-                    )
-                },
-                trailing = {
-                    CouiSwitch(
-                        checked = config.blockNmea,
-                        onCheckedChange = { checked ->
-                            AeroLocRepository.updateConfig { it.copy(blockNmea = checked) }
-                        }
-                    )
+            HorizontalDivider()
+            SwitchPreference(
+                title = "GNSS / NMEA / 卫星状态过滤",
+                summary = "防止原始坐标与真实星历泄露",
+                checked = config.blockNmea,
+                onCheckedChange = { checked ->
+                    AeroLocRepository.updateConfig { it.copy(blockNmea = checked) }
                 }
             )
-            CouiDivider()
-            CouiItem(
-                title = { Text("拟真 GNSS 微扰动", color = pageColors.title) },
-                summary = {
-                    Text(
-                        "叠加 ±1.5m 自然漂移，避免坐标完全静止触发风控",
-                        color = pageColors.summary
-                    )
-                },
-                trailing = {
-                    CouiSwitch(
-                        checked = config.jitterEnabled,
-                        onCheckedChange = { checked ->
-                            AeroLocRepository.updateConfig { it.copy(jitterEnabled = checked) }
-                        }
-                    )
+            HorizontalDivider()
+            SwitchPreference(
+                title = "拟真 GNSS 微扰动",
+                summary = "叠加 ±1.5m 自然漂移，避免坐标完全静止触发风控",
+                checked = config.jitterEnabled,
+                onCheckedChange = { checked ->
+                    AeroLocRepository.updateConfig { it.copy(jitterEnabled = checked) }
                 }
             )
-            CouiDivider()
-            CouiItem(
-                title = { Text("融合定位穿透 (GMS / 系统 NLP)", color = pageColors.title) },
-                summary = {
-                    Text(
-                        "同步伪装 GMS 与系统网络定位数据",
-                        color = pageColors.summary
-                    )
-                },
-                trailing = {
-                    CouiSwitch(
-                        checked = config.spoofSystemNlp,
-                        onCheckedChange = { checked ->
-                            AeroLocRepository.updateConfig { it.copy(spoofSystemNlp = checked) }
-                        }
-                    )
+            HorizontalDivider()
+            SwitchPreference(
+                title = "融合定位穿透 (GMS / 系统 NLP)",
+                summary = "同步伪装 GMS 与系统网络定位数据",
+                checked = config.spoofSystemNlp,
+                onCheckedChange = { checked ->
+                    AeroLocRepository.updateConfig { it.copy(spoofSystemNlp = checked) }
                 }
             )
         }
 
         // 4. Search Provider & Custom API Keys
-        CouiGroup(
+        SectionGroup(
             title = "搜索、地图 SDK 与自定义 Key",
-            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。",
-            colors = pageColors
+            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。"
         ) {
+            SelectionDropdown(
+                title = "默认搜索源",
+                modifier = Modifier.fillMaxWidth(),
+                options = SearchProvider.entries.toList(),
+                selected = defaultSearchProvider,
+                optionLabel = { it.label },
+                onSelect = { AeroLocRepository.setDefaultSearchProvider(it) }
+            )
+            HorizontalDivider()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text = "默认搜索源",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = pageColors.summary
-                )
-                Spacer(Modifier.height(6.dp))
-                SelectionDropdown(
-                    modifier = Modifier.fillMaxWidth(),
-                    options = SearchProvider.entries.toList(),
-                    selected = defaultSearchProvider,
-                    optionLabel = { it.label },
-                    onSelect = { AeroLocRepository.setDefaultSearchProvider(it) }
-                )
-            }
-            CouiDivider()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                UnderlinedTextField(
+                AeroTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = amapKeyDraft,
                     onValueChange = { value ->
                         amapKeyDraft = value
                         AeroLocRepository.setAmapApiKey(value)
                     },
-                    title = "高德地图 Key",
-                    placeholder = "高德 WebService Key",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
+                    label = "高德地图 Key"
                 )
             }
-            CouiDivider()
+            HorizontalDivider()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                UnderlinedTextField(
+                AeroTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = tencentKeyDraft,
                     onValueChange = { value ->
                         tencentKeyDraft = value
                         AeroLocRepository.setTencentApiKey(value)
                     },
-                    title = "腾讯地图搜索 Key",
-                    placeholder = "腾讯位置服务 WebService Key",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
+                    label = "腾讯地图搜索 Key"
                 )
             }
-            CouiDivider()
+            HorizontalDivider()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                UnderlinedTextField(
+                AeroTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = tencentSdkKeyDraft,
                     onValueChange = { value ->
                         tencentSdkKeyDraft = value
                         AeroLocRepository.setTencentMapSdkKey(value)
                     },
-                    title = "腾讯地图 SDK Key",
-                    placeholder = "Android 地图 SDK Key（留空则使用瓦片地图）",
-                    minLines = 1,
-                    maxLines = 1,
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
+                    label = "腾讯地图 SDK Key（留空用瓦片）"
                 )
             }
         }
 
         // 5. Appearance Theme Override
-        CouiGroup(
-            title = "界面外观",
-            colors = pageColors
-        ) {
+        SectionGroup(title = "界面外观") {
             val selectedIdx = when (darkModeOverride) {
                 0 -> 1
                 1 -> 2
                 else -> 0
             }
-            SegmentedControl(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                labels = listOf("跟随系统", "浅色", "深色"),
-                selectedIndex = selectedIdx,
-                onSelected = { idx ->
+            TabRow(
+                tabs = listOf("跟随系统", "浅色", "深色"),
+                selectedTabIndex = selectedIdx,
+                onTabSelected = { idx ->
                     val mode = when (idx) {
                         1 -> 0
                         2 -> 1
                         else -> -1
                     }
                     AeroLocRepository.setDarkModeOverride(mode)
-                }
+                },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
             )
         }
 
         // 6. Active Scope Only
-        CouiGroup(
-            title = "生效作用域",
-            colors = pageColors
-        ) {
-            CouiItem(
-                title = { Text("当前生效作用域", color = pageColors.title) },
-                summary = {
-                    Text(
-                        text = if (status.scope.isEmpty()) "未获取到作用域" else status.scope.joinToString(", "),
-                        style = TabularCompactStyle,
-                        color = pageColors.summary
-                    )
-                }
+        SectionGroup(title = "生效作用域") {
+            AeroListItem(
+                title = "当前生效作用域",
+                summary = if (status.scope.isEmpty()) "未获取到作用域" else status.scope.joinToString(", "),
+                summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         }
     }

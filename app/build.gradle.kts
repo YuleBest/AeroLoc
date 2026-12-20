@@ -103,9 +103,8 @@ dependencies {
     implementation(libs.tencent.map.vector.sdk)
     implementation(libs.tencent.foundation)
 
-    implementation(libs.coui)
-    implementation(libs.coui.material3)
-    implementation(libs.coui.icons)
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -116,7 +115,6 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.runtime)
-    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.dynamicanimation)
     implementation(libs.androidx.webkit)

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,9 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,13 +45,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
-import com.itos.coui.theme.CouiTheme
 import io.github.aeroloc.xposed.model.CoordTransform
 import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.LatLng
 import io.github.aeroloc.xposed.model.RouteWaypoint
 import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
+import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -70,7 +73,7 @@ fun AtmosphericBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Box(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = modifier.background(MiuixTheme.colorScheme.surface)) {
         content()
     }
 }
@@ -83,36 +86,22 @@ fun AtmosphericBackground(
 fun GlassCard(
     modifier: Modifier = Modifier,
     elevated: Boolean = false,
-    cornerRadius: Dp = 22.dp,
-    contentPadding: Dp = 18.dp,
+    cornerRadius: Dp = 16.dp,
+    contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val isDark = CouiTheme.isDark
-    val cs = MaterialTheme.colorScheme
-    val containerColor = when {
-        isDark && elevated -> cs.surfaceContainerHigh
-        isDark -> cs.surfaceContainer
-        elevated -> cs.surfaceContainerLow
-        else -> cs.surface
-    }
-    val borderColor = if (isDark) {
-        Color.White.copy(alpha = if (elevated) 0.12f else 0.08f)
+    val containerColor = if (elevated) {
+        MiuixTheme.colorScheme.surfaceContainerHigh
     } else {
-        cs.outlineVariant
+        MiuixTheme.colorScheme.surfaceContainer
     }
-    val borderWidth = if (isDark && elevated) 1.dp else 0.75.dp
-
-    Surface(
+    Card(
         modifier = modifier,
-        shape = RoundedCornerShape(cornerRadius),
-        color = containerColor,
-        border = BorderStroke(borderWidth, borderColor)
-    ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content
-        )
-    }
+        cornerRadius = cornerRadius,
+        insideMargin = PaddingValues(contentPadding),
+        colors = CardDefaults.defaultColors(color = containerColor),
+        content = content
+    )
 }
 
 /**
@@ -124,13 +113,14 @@ fun StatusPill(
     dotColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val isDark = CouiTheme.isDark
+    val isDark = LocalAeroLocDark.current
     val bg = dotColor.copy(alpha = if (isDark) 0.16f else 0.10f)
     val border = dotColor.copy(alpha = if (isDark) 0.34f else 0.24f)
     Surface(
         modifier = modifier,
         shape = CircleShape,
         color = bg,
+        contentColor = dotColor,
         border = BorderStroke(0.75.dp, border)
     ) {
         Row(
@@ -147,7 +137,7 @@ fun StatusPill(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelMedium,
+                style = MiuixTheme.textStyles.footnote2,
                 color = dotColor,
                 fontWeight = FontWeight.Medium
             )
@@ -323,10 +313,10 @@ fun MapPickerWebView(
     val mapBorderColor = if (isDark) {
         Color.White.copy(alpha = 0.10f)
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        MiuixTheme.colorScheme.outline
     }
     val overlayScrim = if (isDark) Color(0xE60A0C0B) else Color(0xEBFFFFFF)
-    val overlayTextColor = if (isDark) AtmosphericTokens.DarkOnSurface else AtmosphericTokens.LightOnSurface
+    val overlayTextColor = MiuixTheme.colorScheme.onSurface
     val warnColor = AtmosphericTokens.statusWarning(isDark)
 
     Box(
@@ -449,7 +439,7 @@ fun MapPickerWebView(
                 Text(
                     text = "地图瓦片离线不可用，可直接通过下方经纬度输入框精确设定坐标。",
                     color = overlayTextColor,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MiuixTheme.textStyles.body2
                 )
             }
         }
@@ -457,18 +447,14 @@ fun MapPickerWebView(
         // Compact offline / tile-unavailable hint pill (auto-hides once tiles load)
         if (tileError && !loadError) {
             Surface(
+                onClick = { onCycleTileProvider?.invoke() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .then(
-                        if (onCycleTileProvider != null) {
-                            Modifier.clickable { onCycleTileProvider() }
-                        } else {
-                            Modifier
-                        }
-                    ),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                enabled = onCycleTileProvider != null,
                 shape = CircleShape,
                 color = overlayScrim,
+                contentColor = overlayTextColor,
                 border = BorderStroke(0.75.dp, warnColor.copy(alpha = 0.55f))
             ) {
                 Row(
@@ -489,7 +475,7 @@ fun MapPickerWebView(
                             "瓦片加载受限 · 可切换图源或手动输入"
                         },
                         color = overlayTextColor,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MiuixTheme.textStyles.footnote2
                     )
                 }
             }
@@ -502,12 +488,13 @@ fun MapPickerWebView(
                 .padding(start = 10.dp, top = 10.dp + overlayTopPadding),
             shape = CircleShape,
             color = overlayScrim,
+            contentColor = overlayTextColor,
             border = BorderStroke(0.75.dp, mapBorderColor)
         ) {
             Text(
                 text = if (routeMode) "点击地图添加航点 · ${effectiveTile.label}" else "点击地图选点 · ${effectiveTile.label}",
                 color = overlayTextColor,
-                style = MaterialTheme.typography.labelMedium,
+                style = MiuixTheme.textStyles.footnote2,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
