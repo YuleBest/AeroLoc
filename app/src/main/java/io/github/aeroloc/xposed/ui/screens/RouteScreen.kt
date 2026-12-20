@@ -282,7 +282,7 @@ fun RouteScreen(
         }
 
         // 3. Speed & Loop Mode Controls
-        SectionGroup(title = "速度与循环策略") {
+        SectionGroup(title = "速度与循环策略", glass = true) {
             GlassSegmentedTabRow(
                 tabs = SpeedPreset.entries.map { it.label },
                 selectedIndex = activePresetIndex.coerceAtLeast(0),
@@ -341,6 +341,7 @@ fun RouteScreen(
         // 4. Waypoints List
         SectionGroup(
             title = "航点列表 (${waypoints.size})",
+            glass = true,
             footer = if (isWaypointsLocked) {
                 "轨迹运行中，停止后可编辑航点。"
             } else {
@@ -401,7 +402,7 @@ fun RouteScreen(
         }
 
         // 5. Floating Joystick Preferences
-        SectionGroup(title = "悬浮摇杆外观") {
+        SectionGroup(title = "悬浮摇杆外观", glass = true) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

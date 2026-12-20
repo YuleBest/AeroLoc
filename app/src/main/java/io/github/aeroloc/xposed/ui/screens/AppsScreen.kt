@@ -42,12 +42,11 @@ import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.InstalledAppInfo
 import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
-import io.github.aeroloc.xposed.ui.components.AeroTextField
+import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -149,14 +148,14 @@ fun AppsScreen(
     ) {
         // 1. Search, Refresh & System App Toggle
         item(key = "app_filter") {
-            SectionGroup(title = "目标应用分流 (${config.targetPackages.size} 已生效)") {
+            SectionGroup(title = "目标应用分流 (${config.targetPackages.size} 已生效)", glass = true) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AeroTextField(
+                    AeroGlassTextField(
                         modifier = Modifier.weight(1f),
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -193,11 +192,12 @@ fun AppsScreen(
 
         if (filteredApps.isEmpty()) {
             item(key = "apps_empty") {
-                Card(
+                GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
-                    insideMargin = PaddingValues(0.dp)
+                    glass = true,
+                    contentPadding = 0.dp
                 ) {
                     AeroListItem(
                         title = "没有匹配的应用",
@@ -213,11 +213,12 @@ fun AppsScreen(
                 val isTargeted = config.targetPackages.contains(app.packageName)
                 val override = config.appOverrides[app.packageName]
 
-                Card(
+                GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 3.dp),
-                    insideMargin = PaddingValues(0.dp)
+                    glass = true,
+                    contentPadding = 0.dp
                 ) {
                     AeroListItem(
                         title = app.appName,

@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.dp
 import io.github.aeroloc.xposed.BuildConfig
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.SearchProvider
+import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
-import io.github.aeroloc.xposed.ui.components.AeroTextField
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.SelectionDropdown
 import io.github.aeroloc.xposed.ui.components.SectionGroup
@@ -198,7 +198,7 @@ fun EngineScreen(
         }
 
         // 2. Live Hooked Targets (getRunningTargets)
-        SectionGroup(title = "运行中的 Hook 目标进程 (${status.runningTargets.size})") {
+        SectionGroup(title = "运行中的 Hook 目标进程 (${status.runningTargets.size})", glass = true) {
             if (status.runningTargets.isEmpty()) {
                 AeroListItem(
                     title = "暂无活跃的框架进程",
@@ -229,7 +229,8 @@ fun EngineScreen(
         // 3. System-Level Anti-Correction Switches
         SectionGroup(
             title = "系统级反纠偏开关",
-            footer = "仅在系统层按调用方包名过滤，不注入目标应用。"
+            footer = "仅在系统层按调用方包名过滤，不注入目标应用。",
+            glass = true
         ) {
             SwitchPreference(
                 title = "基站定位反纠偏",
@@ -280,7 +281,8 @@ fun EngineScreen(
         // 4. Search Provider & Custom API Keys
         SectionGroup(
             title = "搜索、地图 SDK 与自定义 Key",
-            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。"
+            footer = "Key 仅保存在本机。腾讯地图底图优先使用 Android 地图 SDK Key（不启用导航 SDK 时无需绑定包名与 SHA1）；留空则回退腾讯瓦片地图。搜索使用 WebService Key。",
+            glass = true
         ) {
             SelectionDropdown(
                 title = "默认搜索源",
@@ -297,7 +299,7 @@ fun EngineScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                AeroTextField(
+                AeroGlassTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = amapKeyDraft,
                     onValueChange = { value ->
@@ -313,7 +315,7 @@ fun EngineScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                AeroTextField(
+                AeroGlassTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = tencentKeyDraft,
                     onValueChange = { value ->
@@ -329,7 +331,7 @@ fun EngineScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                AeroTextField(
+                AeroGlassTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = tencentSdkKeyDraft,
                     onValueChange = { value ->
@@ -342,7 +344,7 @@ fun EngineScreen(
         }
 
         // 5. Appearance Theme Override
-        SectionGroup(title = "界面外观") {
+        SectionGroup(title = "界面外观", glass = true) {
             val selectedIdx = when (darkModeOverride) {
                 0 -> 1
                 1 -> 2
@@ -367,7 +369,7 @@ fun EngineScreen(
         }
 
         // 6. Active Scope Only
-        SectionGroup(title = "生效作用域") {
+        SectionGroup(title = "生效作用域", glass = true) {
             AeroListItem(
                 title = "当前生效作用域",
                 summary = if (status.scope.isEmpty()) "未获取到作用域" else status.scope.joinToString(", "),
