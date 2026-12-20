@@ -43,14 +43,16 @@ import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun EngineScreen(
     contentPadding: PaddingValues,
+    backdrop: Backdrop,
     onShowMessage: (String) -> Unit
 ) {
     val isDark = LocalAeroLocDark.current
@@ -286,7 +288,8 @@ fun EngineScreen(
                 options = SearchProvider.entries.toList(),
                 selected = defaultSearchProvider,
                 optionLabel = { it.label },
-                onSelect = { AeroLocRepository.setDefaultSearchProvider(it) }
+                onSelect = { AeroLocRepository.setDefaultSearchProvider(it) },
+                backdrop = backdrop
             )
             HorizontalDivider()
             Column(
@@ -345,10 +348,10 @@ fun EngineScreen(
                 1 -> 2
                 else -> 0
             }
-            TabRowWithContour(
+            GlassSegmentedTabRow(
                 tabs = listOf("跟随系统", "浅色", "深色"),
-                selectedTabIndex = selectedIdx,
-                onTabSelected = { idx ->
+                selectedIndex = selectedIdx,
+                onSelect = { idx ->
                     val mode = when (idx) {
                         1 -> 0
                         2 -> 1
@@ -356,7 +359,10 @@ fun EngineScreen(
                     }
                     AeroLocRepository.setDarkModeOverride(mode)
                 },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                backdrop = backdrop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             )
         }
 

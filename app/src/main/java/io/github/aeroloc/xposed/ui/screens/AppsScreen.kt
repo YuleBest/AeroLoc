@@ -40,13 +40,13 @@ import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.AppOverride
 import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.InstalledAppInfo
+import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroTextField
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -54,8 +54,10 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -63,6 +65,7 @@ import java.util.Locale
 @Composable
 fun AppsScreen(
     contentPadding: PaddingValues,
+    backdrop: Backdrop,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -290,29 +293,30 @@ fun AppsScreen(
         }
     }
 
-    // Persistent Per-App Coordinate Override Dialog
-    OverlayDialog(
+    // Persistent Per-App Coordinate Override Glass Dialog
+    GlassDialog(
         show = overrideDialogVisible,
+        backdrop = backdrop,
         title = "独立坐标 · $editingAppName",
         summary = "为 $editingPkg 设定专属 WGS-84 坐标（全部留空或清除则跟随全局坐标）。",
         onDismissRequest = { overrideDialogVisible = false }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            AeroTextField(
+            AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = latDraft,
                 onValueChange = { latDraft = it },
                 label = "纬度 (WGS-84)"
             )
             Spacer(Modifier.height(8.dp))
-            AeroTextField(
+            AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = lngDraft,
                 onValueChange = { lngDraft = it },
                 label = "经度 (WGS-84)"
             )
             Spacer(Modifier.height(8.dp))
-            AeroTextField(
+            AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = altDraft,
                 onValueChange = { altDraft = it },
@@ -321,11 +325,16 @@ fun AppsScreen(
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
-                    text = if (config.appOverrides.containsKey(editingPkg)) "清除覆盖" else "取消",
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
+                    role = if (config.appOverrides.containsKey(editingPkg)) {
+                        GlassDialogButtonRole.Destructive
+                    } else {
+                        GlassDialogButtonRole.Normal
+                    },
                     onClick = {
                         if (config.appOverrides.containsKey(editingPkg)) {
                             AeroLocRepository.removeAppOverride(editingPkg)
@@ -333,39 +342,45 @@ fun AppsScreen(
                         }
                         overrideDialogVisible = false
                     }
-                )
-                Spacer(Modifier.size(8.dp))
-                TextButton(
-                    text = "保存覆盖",
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                ) {
+                    Text(
+                        text = if (config.appOverrides.containsKey(editingPkg)) "清除覆盖" else "取消",
+                        style = MiuixTheme.textStyles.button
+                    )
+                }
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
                     onClick = {
                         // All three blank clears override cleanly
                         if (latDraft.isBlank() && lngDraft.isBlank() && altDraft.isBlank()) {
                             AeroLocRepository.removeAppOverride(editingPkg)
                             overrideDialogVisible = false
                             onShowMessage("已清除 $editingAppName 的独立坐标（跟随全局）")
-                            return@TextButton
+                            return@GlassDialogButton
                         }
                         val lat = CoordValidator.parseFiniteDouble(latDraft)
                         val lng = CoordValidator.parseFiniteDouble(lngDraft)
                         val alt = CoordValidator.parseFiniteDouble(altDraft)
                         if (lat == null || !CoordValidator.isValidLat(lat)) {
                             onShowMessage("请输入有效的纬度 (-90 ~ 90)")
-                            return@TextButton
+                            return@GlassDialogButton
                         }
                         if (lng == null || !CoordValidator.isValidLng(lng)) {
                             onShowMessage("请输入有效的经度 (-180 ~ 180)")
-                            return@TextButton
+                            return@GlassDialogButton
                         }
                         if (alt == null || !CoordValidator.isValidAlt(alt)) {
                             onShowMessage("请输入有效的海拔 (-500 ~ 100000 米)")
-                            return@TextButton
+                            return@GlassDialogButton
                         }
                         AeroLocRepository.setAppOverride(AppOverride(editingPkg, lat, lng, alt))
                         overrideDialogVisible = false
                         onShowMessage("已保存 $editingAppName 的独立坐标")
                     }
-                )
+                ) {
+                    Text("保存覆盖", style = MiuixTheme.textStyles.button)
+                }
             }
         }
     }

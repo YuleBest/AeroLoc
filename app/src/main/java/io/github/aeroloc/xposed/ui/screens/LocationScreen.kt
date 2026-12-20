@@ -83,6 +83,7 @@ import io.github.aeroloc.xposed.model.PlaceSearchResult
 import io.github.aeroloc.xposed.model.PlaceSearcher
 import io.github.aeroloc.xposed.model.RealLocationFetcher
 import io.github.aeroloc.xposed.model.TileProvider
+import io.github.aeroloc.xposed.ui.components.AeroGlassTextField
 import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroTextField
@@ -99,18 +100,26 @@ import io.github.aeroloc.xposed.ui.theme.TabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.TabularDisplayStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.abs
@@ -139,6 +148,7 @@ private fun formatCardinalCoordinates(lat: Double, lng: Double): String {
 @Composable
 fun LocationScreen(
     contentPadding: PaddingValues,
+    backdrop: Backdrop,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -438,8 +448,14 @@ fun LocationScreen(
         }
         val fixedHeaderHeightDp = aboveNavHeightDp.coerceAtMost(SHEET_MIDDLE_CONTENT_HEIGHT)
         val showScrollContent = sheetHeightPx > middlePx + 0.5f
+        val mapBackdrop = rememberLayerBackdrop()
 
-        // Full-bleed map behind the bottom sheet
+        // Full-bleed map behind the bottom sheet (recorded into mapBackdrop for glass sheet blur)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(mapBackdrop)
+        ) {
         if (tileProvider == TileProvider.TENCENT_STANDARD && tencentMapSdkKey.isNotBlank()) {
             TencentMapView(
                 latitudeWgs84 = config.latitude,
@@ -470,7 +486,7 @@ fun LocationScreen(
             )
         }
 
-        // Floating map controls (zoom / real location)
+        // Floating map controls (glass buttons over the map)
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -480,31 +496,39 @@ fun LocationScreen(
             MapControlButton(
                 icon = Icons.Filled.Add,
                 contentDescription = "放大地图",
+                backdrop = mapBackdrop,
                 onClick = { mapZoomController.zoomIn() }
             )
             MapControlButton(
                 icon = Icons.Filled.Remove,
                 contentDescription = "缩小地图",
+                backdrop = mapBackdrop,
                 onClick = { mapZoomController.zoomOut() }
             )
             MapControlButton(
                 icon = Icons.Filled.MyLocation,
                 contentDescription = "定位真实位置",
+                backdrop = mapBackdrop,
                 loading = locatingReal,
                 onClick = requestRealLocate
             )
         }
+        }
 
-        // Draggable bottom sheet: search in the middle, functions below
-        Surface(
+        // Draggable glass bottom sheet: search in the middle, functions below
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(sheetHeightDp),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = MiuixTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            border = BorderStroke(0.75.dp, MiuixTheme.colorScheme.dividerLine)
+                .height(sheetHeightDp)
+                .glassPanel(
+                    backdrop = mapBackdrop,
+                    shape = GlassShape(28.dp),
+                    style = GlassDefaults.style(isDark),
+                    material = GlassMaterials.puredThinGlass(isDark),
+                    stroke = GlassEdgeStrokes.forTheme(isDark),
+                    shading = false
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -542,7 +566,7 @@ fun LocationScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AeroTextField(
+                        AeroGlassTextField(
                             modifier = Modifier.weight(1f),
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
@@ -683,6 +707,7 @@ fun LocationScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp),
+                                glass = true,
                                 contentPadding = 6.dp
                             ) {
                                 searchResults.take(4).forEachIndexed { idx, result ->
@@ -728,6 +753,7 @@ fun LocationScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .then(sheetDragModifier),
+                            glass = true,
                             contentPadding = 16.dp
                         ) {
                             Text(
@@ -756,6 +782,7 @@ fun LocationScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp),
+                            glass = true,
                             contentPadding = 10.dp
                         ) {
                             SelectionDropdown(
@@ -765,22 +792,27 @@ fun LocationScreen(
                                 options = TileProvider.entries,
                                 selected = tileProvider,
                                 optionLabel = { it.label },
-                                onSelect = { AeroLocRepository.setTileProvider(it) }
+                                onSelect = { AeroLocRepository.setTileProvider(it) },
+                                backdrop = backdrop
                             )
                         }
 
                         // Manual Coordinate Input + WGS-84 / GCJ-02 Toggle (2+1 layout)
                         SectionGroup(
                             title = "手动精确坐标",
-                            footer = "系统底层始终以 WGS-84 注入；选择 GCJ-02 模式时界面自动完成火星坐标互转。"
+                            footer = "系统底层始终以 WGS-84 注入；选择 GCJ-02 模式时界面自动完成火星坐标互转。",
+                            glass = true
                         ) {
-                            TabRowWithContour(
+                            GlassSegmentedTabRow(
                                 tabs = CoordSystem.entries.map { it.label },
-                                selectedTabIndex = coordSystem.ordinal,
-                                onTabSelected = { idx ->
+                                selectedIndex = coordSystem.ordinal,
+                                onSelect = { idx ->
                                     CoordSystem.entries.getOrNull(idx)?.let { AeroLocRepository.setCoordSystem(it) }
                                 },
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                backdrop = mapBackdrop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                             )
                             HorizontalDivider()
                             Column(
@@ -793,7 +825,7 @@ fun LocationScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    AeroTextField(
+                                    AeroGlassTextField(
                                         modifier = Modifier
                                             .weight(1f)
                                             .onFocusChanged { latFocused = it.isFocused },
@@ -801,7 +833,7 @@ fun LocationScreen(
                                         onValueChange = { latInput = it },
                                         label = "纬度"
                                     )
-                                    AeroTextField(
+                                    AeroGlassTextField(
                                         modifier = Modifier
                                             .weight(1f)
                                             .onFocusChanged { lngFocused = it.isFocused },
@@ -810,7 +842,7 @@ fun LocationScreen(
                                         label = "经度"
                                     )
                                 }
-                                AeroTextField(
+                                AeroGlassTextField(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .onFocusChanged { altFocused = it.isFocused },
@@ -859,7 +891,7 @@ fun LocationScreen(
                         }
 
                         // Favorite Locations List
-                        SectionGroup(title = "收藏地点 (${favorites.size})") {
+                        SectionGroup(title = "收藏地点 (${favorites.size})", glass = true) {
                             if (favorites.isEmpty()) {
                                 AeroListItem(
                                     title = "暂无收藏地点",
@@ -921,15 +953,16 @@ fun LocationScreen(
         }
     }
 
-    // Persistent Miuix Dialog for adding favorite
-    OverlayDialog(
+    // Persistent Glass Dialog for adding favorite
+    GlassDialog(
         show = showFavDialog,
+        backdrop = backdrop,
         title = "收藏当前坐标",
         summary = String.format(Locale.US, "%s: %.6f, %.6f", coordSystem.label, displayPt.lat, displayPt.lng),
         onDismissRequest = { showFavDialog = false }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            AeroTextField(
+            AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = favNameDraft,
                 onValueChange = { favNameDraft = it },
@@ -938,17 +971,18 @@ fun LocationScreen(
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
-                    text = "取消",
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
                     onClick = { showFavDialog = false }
-                )
-                Spacer(Modifier.size(8.dp))
-                TextButton(
-                    text = "保存",
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                ) {
+                    Text("取消", style = MiuixTheme.textStyles.button)
+                }
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
                     onClick = {
                         AeroLocRepository.addFavorite(
                             name = favNameDraft.ifBlank { "收藏点" },
@@ -959,7 +993,9 @@ fun LocationScreen(
                         showFavDialog = false
                         onShowMessage("已添加到收藏列表")
                     }
-                )
+                ) {
+                    Text("保存", style = MiuixTheme.textStyles.button)
+                }
             }
         }
     }
@@ -969,33 +1005,28 @@ fun LocationScreen(
 private fun MapControlButton(
     icon: ImageVector,
     contentDescription: String,
+    backdrop: Backdrop,
     onClick: () -> Unit,
     loading: Boolean = false
 ) {
-    Surface(
-        modifier = Modifier.size(44.dp),
-        shape = CircleShape,
-        color = MiuixTheme.colorScheme.surfaceContainer,
-        contentColor = MiuixTheme.colorScheme.onSurface,
-        shadowElevation = 4.dp,
-        border = BorderStroke(0.75.dp, MiuixTheme.colorScheme.dividerLine),
+    GlassIconButton(
+        onClick = onClick,
         enabled = !loading,
-        onClick = onClick
+        backdrop = backdrop,
+        size = 44.dp
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (loading) {
-                CircularProgressIndicator(
-                    size = 18.dp,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    modifier = Modifier.size(22.dp),
-                    tint = MiuixTheme.colorScheme.onSurface
-                )
-            }
+        if (loading) {
+            InfiniteProgressIndicator(
+                color = MiuixTheme.colorScheme.onSurface,
+                size = 18.dp
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(22.dp),
+                tint = MiuixTheme.colorScheme.onSurface
+            )
         }
     }
 }

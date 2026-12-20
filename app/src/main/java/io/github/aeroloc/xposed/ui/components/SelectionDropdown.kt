@@ -2,6 +2,8 @@ package io.github.aeroloc.xposed.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 
 @Composable
@@ -12,17 +14,33 @@ fun <T> SelectionDropdown(
     optionLabel: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    summary: String? = null
+    summary: String? = null,
+    backdrop: Backdrop? = null
 ) {
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
-    OverlayDropdownPreference(
-        title = title,
-        summary = summary,
-        items = options.map(optionLabel),
-        selectedIndex = selectedIndex,
-        onSelectedIndexChange = { index ->
-            options.getOrNull(index)?.let(onSelect)
-        },
-        modifier = modifier
-    )
+    val labels = options.map(optionLabel)
+    if (backdrop != null) {
+        GlassDropdownPreference(
+            title = title,
+            summary = summary,
+            items = labels,
+            selectedIndex = selectedIndex,
+            onSelectedIndexChange = { index ->
+                options.getOrNull(index)?.let(onSelect)
+            },
+            backdrop = backdrop,
+            modifier = modifier
+        )
+    } else {
+        OverlayDropdownPreference(
+            title = title,
+            summary = summary,
+            items = labels,
+            selectedIndex = selectedIndex,
+            onSelectedIndexChange = { index ->
+                options.getOrNull(index)?.let(onSelect)
+            },
+            modifier = modifier
+        )
+    }
 }

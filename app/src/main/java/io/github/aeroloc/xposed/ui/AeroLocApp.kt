@@ -31,9 +31,9 @@ import io.github.aeroloc.xposed.ui.screens.LocationScreen
 import io.github.aeroloc.xposed.ui.screens.RouteScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -76,13 +76,14 @@ fun AeroLocApp() {
                 containerColor = pageBackground,
                 topBar = {
                     if (selectedTab != AeroLocTab.LOCATION) {
-                        SmallTopAppBar(
+                        GlassTopAppBar(
                             title = when (selectedTab) {
                                 AeroLocTab.ROUTE -> "轨迹与摇杆"
                                 AeroLocTab.APPS -> "目标应用分流"
                                 AeroLocTab.ENGINE -> "API 102 引擎"
                                 else -> "AeroLoc"
-                            }
+                            },
+                            backdrop = backdrop
                         )
                     }
                 },
@@ -110,18 +111,22 @@ fun AeroLocApp() {
                                 when (tab) {
                                     AeroLocTab.LOCATION -> LocationScreen(
                                         contentPadding = contentPadding,
+                                        backdrop = backdrop,
                                         onShowMessage = showMessage
                                     )
                                     AeroLocTab.ROUTE -> RouteScreen(
                                         contentPadding = contentPadding,
+                                        backdrop = backdrop,
                                         onShowMessage = showMessage
                                     )
                                     AeroLocTab.APPS -> AppsScreen(
                                         contentPadding = contentPadding,
+                                        backdrop = backdrop,
                                         onShowMessage = showMessage
                                     )
                                     AeroLocTab.ENGINE -> EngineScreen(
                                         contentPadding = contentPadding,
+                                        backdrop = backdrop,
                                         onShowMessage = showMessage
                                     )
                                 }

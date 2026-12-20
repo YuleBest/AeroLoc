@@ -21,6 +21,8 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.glass.GlassCard as MiuixGlassCard
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -29,17 +31,28 @@ fun SectionGroup(
     title: String,
     modifier: Modifier = Modifier,
     footer: String? = null,
+    glass: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         SmallTitle(text = title)
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            insideMargin = PaddingValues(0.dp)
-        ) {
-            content()
+        if (glass) {
+            MiuixGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                insideMargin = PaddingValues(0.dp),
+                content = content
+            )
+        } else {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                insideMargin = PaddingValues(0.dp)
+            ) {
+                content()
+            }
         }
         if (!footer.isNullOrBlank()) {
             Text(
@@ -109,6 +122,27 @@ fun AeroTextField(
     singleLine: Boolean = true
 ) {
     top.yukonga.miuix.kmp.basic.TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        label = label,
+        useLabelAsPlaceholder = true,
+        enabled = enabled,
+        singleLine = singleLine
+    )
+}
+
+@Suppress("DEPRECATION")
+@Composable
+fun AeroGlassTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    singleLine: Boolean = true
+) {
+    GlassTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,

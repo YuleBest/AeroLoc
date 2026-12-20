@@ -54,6 +54,7 @@ import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.glass.GlassCard as MiuixGlassCard
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -84,10 +85,20 @@ fun AtmosphericBackground(
 fun GlassCard(
     modifier: Modifier = Modifier,
     elevated: Boolean = false,
+    glass: Boolean = false,
     cornerRadius: Dp = 16.dp,
     contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (glass) {
+        MiuixGlassCard(
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            insideMargin = PaddingValues(contentPadding),
+            content = content
+        )
+        return
+    }
     val containerColor = if (elevated) {
         MiuixTheme.colorScheme.surfaceContainerHigh
     } else {

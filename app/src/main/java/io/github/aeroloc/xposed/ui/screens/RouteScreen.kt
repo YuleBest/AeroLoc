@@ -57,14 +57,16 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 @Composable
 fun RouteScreen(
     contentPadding: PaddingValues,
+    backdrop: Backdrop,
     onShowMessage: (String) -> Unit
 ) {
     val isDark = LocalAeroLocDark.current
@@ -248,7 +250,8 @@ fun RouteScreen(
                 options = TileProvider.entries.toList(),
                 selected = tileProvider,
                 optionLabel = { it.label },
-                onSelect = { AeroLocRepository.setTileProvider(it) }
+                onSelect = { AeroLocRepository.setTileProvider(it) },
+                backdrop = backdrop
             )
             Spacer(Modifier.height(8.dp))
             MapPickerWebView(
@@ -280,16 +283,19 @@ fun RouteScreen(
 
         // 3. Speed & Loop Mode Controls
         SectionGroup(title = "速度与循环策略") {
-            TabRowWithContour(
+            GlassSegmentedTabRow(
                 tabs = SpeedPreset.entries.map { it.label },
-                selectedTabIndex = activePresetIndex.coerceAtLeast(0),
-                onTabSelected = { idx ->
+                selectedIndex = activePresetIndex.coerceAtLeast(0),
+                onSelect = { idx ->
                     SpeedPreset.entries.getOrNull(idx)?.let {
                         speedDraft = it.speedMps
                         AeroLocRepository.setRouteSpeedMps(it.speedMps)
                     }
                 },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                backdrop = backdrop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             )
             HorizontalDivider()
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -319,13 +325,16 @@ fun RouteScreen(
                 )
             }
             HorizontalDivider()
-            TabRowWithContour(
+            GlassSegmentedTabRow(
                 tabs = LoopMode.entries.map { it.label },
-                selectedTabIndex = loopMode.ordinal,
-                onTabSelected = { idx ->
+                selectedIndex = loopMode.ordinal,
+                onSelect = { idx ->
                     LoopMode.entries.getOrNull(idx)?.let { AeroLocRepository.setLoopMode(it) }
                 },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                backdrop = backdrop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             )
         }
 
