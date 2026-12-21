@@ -37,9 +37,9 @@ import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSecondaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSegmentedTabRow
 import io.github.aeroloc.xposed.ui.components.GlassCard
-import io.github.aeroloc.xposed.ui.components.MapPickerWebView
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
+import io.github.aeroloc.xposed.ui.components.TileMapView
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
@@ -259,7 +259,7 @@ fun RouteScreen(
                 .padding(horizontal = 12.dp),
             contentPadding = 10.dp
         ) {
-            MapPickerWebView(
+            TileMapView(
                 latitudeWgs84 = config.latitude,
                 longitudeWgs84 = config.longitude,
                 tileProvider = tileProvider,

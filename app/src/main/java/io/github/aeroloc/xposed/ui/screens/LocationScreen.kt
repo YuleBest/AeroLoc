@@ -79,8 +79,8 @@ import io.github.aeroloc.xposed.ui.components.AeroListItem
 import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSegmentedTabRow
 import io.github.aeroloc.xposed.ui.components.GlassCard
-import io.github.aeroloc.xposed.ui.components.MapPickerWebView
 import io.github.aeroloc.xposed.ui.components.MapZoomController
+import io.github.aeroloc.xposed.ui.components.TileMapView
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.components.TencentMapView
@@ -474,7 +474,7 @@ fun LocationScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            MapPickerWebView(
+            TileMapView(
                 latitudeWgs84 = config.latitude,
                 longitudeWgs84 = config.longitude,
                 tileProvider = tileProvider,

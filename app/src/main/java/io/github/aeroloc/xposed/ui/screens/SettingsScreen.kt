@@ -97,7 +97,7 @@ private const val PROJECT_ISSUES_URL = "https://github.com/YuleBest/AeroLoc/issu
 private const val UPSTREAM_GITHUB_URL = "https://github.com/Tomorisuki2333/AeroLoc"
 private const val MIUIX_GITHUB_URL = "https://github.com/compose-miuix-ui/miuix"
 private const val LIBXPOSED_GITHUB_URL = "https://github.com/libxposed/api"
-private const val LEAFLET_URL = "https://leafletjs.com/"
+private const val OPENSTREETMAP_URL = "https://www.openstreetmap.org/"
 
 private fun Modifier.settingsPage(
     contentPadding: PaddingValues,
@@ -887,10 +887,10 @@ private fun AboutPage(
                 onClick = { uriHandler.openUri(LIBXPOSED_GITHUB_URL) }
             )
             ArrowPreference(
-                title = "Leaflet / OpenStreetMap",
-                summary = "内置地图组件与开放地图数据",
+                title = "OpenStreetMap / 瓦片数据",
+                summary = "开放地图数据与在线瓦片服务",
                 startAction = { SettingsItemIcon(MiuixIcons.Symbol.MapAlbum) },
-                onClick = { uriHandler.openUri(LEAFLET_URL) }
+                onClick = { uriHandler.openUri(OPENSTREETMAP_URL) }
             )
         }
 
