@@ -6,8 +6,10 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import io.github.aeroloc.xposed.ui.components.AeroLocTab
 import io.github.aeroloc.xposed.ui.components.AtmosphericBackground
 import io.github.aeroloc.xposed.ui.navigation.AppRoute
 import io.github.aeroloc.xposed.ui.screens.AppsScreen
+import io.github.aeroloc.xposed.ui.screens.AppsToolbarActions
 import io.github.aeroloc.xposed.ui.screens.LocationScreen
 import io.github.aeroloc.xposed.ui.screens.RouteScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsAboutScreen
@@ -46,18 +49,30 @@ import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
 import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
@@ -74,6 +89,7 @@ private fun TabPageScaffold(
     backdrop: Backdrop,
     scrollBehavior: ScrollBehavior,
     outerPadding: PaddingValues,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
@@ -85,7 +101,8 @@ private fun TabPageScaffold(
                 title = title,
                 backdrop = backdrop.takeIf { backgroundBlurEnabled },
                 scrollBehavior = scrollBehavior,
-                progressiveBlur = backgroundBlurEnabled
+                progressiveBlur = backgroundBlurEnabled,
+                actions = actions
             )
         }
     ) { innerPadding ->
@@ -123,7 +140,13 @@ fun AeroLocApp() {
     val themeColorSpec by AeroLocRepository.themeColorSpec.collectAsState()
     val monospaceFontEnabled by AeroLocRepository.monospaceFontEnabled.collectAsState()
     val backgroundBlurEnabled by AeroLocRepository.backgroundBlurEnabled.collectAsState()
+    val appsToolbarActions = remember { AppsToolbarActions() }
+    val appsMoreAnchor = rememberGlassPopupAnchor()
+    var appsMoreMenuExpanded by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(AeroLocTab.LOCATION) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != AeroLocTab.APPS) appsMoreMenuExpanded = false
+    }
     // Keep every visited tab composed so scroll positions, maps, search state and
     // the installed-app list are preserved across tab switches (no reload on return).
     val visitedTabs = remember { mutableStateListOf(AeroLocTab.LOCATION) }
@@ -287,7 +310,29 @@ fun AeroLocApp() {
                                             title = tab.topBarTitle(),
                                             backdrop = pageBackdrop,
                                             scrollBehavior = scrollBehavior,
-                                            outerPadding = outerPadding
+                                            outerPadding = outerPadding,
+                                            actions = {
+                                                if (tab == AeroLocTab.APPS) {
+                                                    GlassIconButton(
+                                                        onClick = {
+                                                            appsMoreMenuExpanded = !appsMoreMenuExpanded
+                                                        },
+                                                        modifier = Modifier.glassPopupAnchor(
+                                                            anchor = appsMoreAnchor,
+                                                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                                            floating = true
+                                                        )
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = MiuixIcons.Symbol.More.toImageVector(),
+                                                            contentDescription = "更多操作",
+                                                            modifier = Modifier
+                                                                .size(28.dp)
+                                                                .glassPopupAnchorContent(appsMoreAnchor)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         ) { pagePadding ->
                                             AtmosphericBackground(
                                                 modifier = Modifier
@@ -311,7 +356,8 @@ fun AeroLocApp() {
                                                         contentPadding = pagePadding,
                                                         backdrop = pageBackdrop,
                                                         scrollBehavior = appsScrollBehavior,
-                                                        onShowMessage = showMessage
+                                                        onShowMessage = showMessage,
+                                                        toolbarActions = appsToolbarActions
                                                     )
                                                     else -> Unit
                                                 }
@@ -364,6 +410,39 @@ fun AeroLocApp() {
                         onBack = navigateBack
                     )
                 }
+            }
+            if (selectedTab == AeroLocTab.APPS && rootBackStack.lastOrNull() == AppRoute.Main) {
+                GlassIconDropdownMenu(
+                    show = appsMoreMenuExpanded,
+                    onDismissRequest = { appsMoreMenuExpanded = false },
+                    anchor = appsMoreAnchor,
+                    anchorContent = {
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.More.toImageVector(),
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    },
+                    entries = listOf(
+                        DropdownEntry(
+                            items = listOf(
+                                DropdownItem(
+                                    text = "全部开启",
+                                    onClick = { appsToolbarActions.enableAll?.invoke() }
+                                ),
+                                DropdownItem(
+                                    text = "全部关闭",
+                                    onClick = { appsToolbarActions.disableAll?.invoke() }
+                                ),
+                                DropdownItem(
+                                    text = "反选",
+                                    onClick = { appsToolbarActions.invertSelection?.invoke() }
+                                )
+                            )
+                        )
+                    ),
+                    backdrop = backdrop.takeIf { backgroundBlurEnabled }
+                )
             }
         }
     }

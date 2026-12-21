@@ -3,10 +3,12 @@ package io.github.aeroloc.xposed.ui.screens
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,10 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -75,6 +81,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AppData
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
@@ -84,18 +91,26 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
+class AppsToolbarActions {
+    var enableAll: (() -> Unit)? = null
+    var disableAll: (() -> Unit)? = null
+    var invertSelection: (() -> Unit)? = null
+}
+
 @Composable
 fun AppsScreen(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
     scrollBehavior: ScrollBehavior,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    toolbarActions: AppsToolbarActions
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val config by AeroLocRepository.config.collectAsState()
 
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
+    var appIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var reloadTrigger by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by rememberSaveable { mutableStateOf(false) }
@@ -174,7 +189,8 @@ fun AppsScreen(
     }
 
     LaunchedEffect(reloadTrigger) {
-        installedApps = withContext(Dispatchers.IO) {
+        val previousIcons = appIcons
+        val loaded = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val rawApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
@@ -182,10 +198,17 @@ fun AppsScreen(
                 @Suppress("DEPRECATION")
                 pm.getInstalledApplications(0)
             }
-            rawApps
+            val icons = HashMap<String, ImageBitmap>(rawApps.size)
+            val apps = rawApps
                 .filter { it.packageName != context.packageName }
                 .map { info ->
                     val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    val icon = previousIcons[info.packageName] ?: runCatching {
+                        pm.getApplicationIcon(info)
+                            .toBitmap(width = 128, height = 128)
+                            .asImageBitmap()
+                    }.getOrNull()
+                    if (icon != null) icons[info.packageName] = icon
                     InstalledAppInfo(
                         packageName = info.packageName,
                         appName = pm.getApplicationLabel(info).toString(),
@@ -196,7 +219,10 @@ fun AppsScreen(
                     compareByDescending<InstalledAppInfo> { config.targetPackages.contains(it.packageName) }
                         .thenBy { it.appName.lowercase(Locale.getDefault()) }
                 )
+            apps to icons
         }
+        installedApps = loaded.first
+        appIcons = loaded.second
         if (isRefreshing) {
             isRefreshing = false
             onShowMessage("已刷新已安装应用列表")
@@ -216,6 +242,56 @@ fun AppsScreen(
                 compareByDescending<InstalledAppInfo> { config.targetPackages.contains(it.packageName) }
                     .thenBy { it.appName.lowercase(Locale.getDefault()) }
             )
+    }
+
+    val enabledFilteredCount = filteredApps.count { config.targetPackages.contains(it.packageName) }
+
+    SideEffect {
+        toolbarActions.enableAll = {
+            val packages = filteredApps.map { it.packageName }.toSet()
+            if (packages.isEmpty()) {
+                onShowMessage("当前列表没有应用")
+            } else {
+                val enabledNow = AeroLocRepository.config.value.targetPackages
+                val newlyEnabled = packages.count { it !in enabledNow }
+                AeroLocRepository.updateConfig { current ->
+                    current.copy(targetPackages = current.targetPackages + packages)
+                }
+                onShowMessage(
+                    if (newlyEnabled == 0) "当前列表应用已全部开启" else "已开启 $newlyEnabled 个应用"
+                )
+            }
+        }
+        toolbarActions.disableAll = {
+            val packages = filteredApps.map { it.packageName }.toSet()
+            if (packages.isEmpty()) {
+                onShowMessage("当前列表没有应用")
+            } else {
+                val enabledNow = AeroLocRepository.config.value.targetPackages
+                val enabledCount = packages.count { it in enabledNow }
+                AeroLocRepository.updateConfig { current ->
+                    current.copy(targetPackages = current.targetPackages - packages)
+                }
+                onShowMessage(
+                    if (enabledCount == 0) "当前列表应用已全部关闭" else "已关闭 $enabledCount 个应用"
+                )
+            }
+        }
+        toolbarActions.invertSelection = {
+            val packages = filteredApps.map { it.packageName }.toSet()
+            if (packages.isEmpty()) {
+                onShowMessage("当前列表没有应用")
+            } else {
+                AeroLocRepository.updateConfig { current ->
+                    val updated = current.targetPackages.toMutableSet()
+                    packages.forEach { pkg ->
+                        if (!updated.remove(pkg)) updated.add(pkg)
+                    }
+                    current.copy(targetPackages = updated)
+                }
+                onShowMessage("已反选 ${packages.size} 个应用")
+            }
+        }
     }
 
     val listContentPadding = PaddingValues(
@@ -280,7 +356,7 @@ fun AppsScreen(
 
         // 2. Installed Apps List Header
         item(key = "apps_list_header") {
-            SmallTitle(text = "已安装应用 (${filteredApps.size})")
+            SmallTitle(text = "已启用 $enabledFilteredCount / ${filteredApps.size} 个应用")
         }
 
         if (filteredApps.isEmpty()) {
@@ -315,6 +391,12 @@ fun AppsScreen(
                     AeroListItem(
                         title = app.appName,
                         titleColor = MiuixTheme.colorScheme.onSurface,
+                        leading = {
+                            AppListIcon(
+                                icon = appIcons[app.packageName],
+                                modifier = Modifier.padding(end = 8.dp)
+                            )
+                        },
                         summaryContent = {
                             Column {
                                 Text(
@@ -612,6 +694,38 @@ fun AppsScreen(
                     Text("保存覆盖", style = MiuixTheme.textStyles.button)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AppListIcon(
+    icon: ImageBitmap?,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(10.dp)
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = null,
+            modifier = modifier
+                .size(40.dp)
+                .clip(shape)
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .size(40.dp)
+                .clip(shape)
+                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Symbol.AppData.toImageVector(),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
         }
     }
 }
