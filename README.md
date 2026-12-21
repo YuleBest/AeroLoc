@@ -44,7 +44,7 @@
 
 * **实时移动模拟与自由选点**
 
-  * **免费交互式地图**：内置 Leaflet 离线网格兜底、1:1 地图与图源切换（高德 GCJ-02 / 腾讯 GCJ-02 / 百度 BD-09 / OpenStreetMap）、WGS-84 / GCJ-02 / BD-09 自动纠偏转换；搜索支持高德、腾讯 WebService（需在「设置 → 图源」页填写自定义 Key，缺省回退默认搜索源）及 Nominatim（客户端自动限速 ≤1 req/s）。
+  * **免费交互式地图**：纯 Jetpack Compose GPU Canvas 原生瓦片渲染、离线网格兜底、1:1 地图与图源切换（高德 GCJ-02 / 腾讯 GCJ-02 / 百度 BD-09 / OpenStreetMap）、WGS-84 / GCJ-02 / BD-09 自动纠偏转换；搜索支持高德、腾讯 WebService（需在「设置 → 图源」页填写自定义 Key，缺省回退默认搜索源）及 Nominatim（客户端自动限速 ≤1 req/s）。
 
   * **悬浮摇杆**：支持透明度与尺寸调节、折叠胶囊态，实时调节移动方向、速度与朝向。
 
@@ -155,6 +155,6 @@ keyPassword=your-key-password
 
 * [Miuix](https://github.com/compose-miuix-ui/miuix) — HyperOS 风格 Compose 组件库
 
-* [Leaflet](https://leafletjs.com/) / OpenStreetMap / 高德地图瓦片 / 腾讯地图瓦片 / 百度地图瓦片 / Nominatim / 高德与腾讯 WebService 搜索
+* OpenStreetMap / 高德地图瓦片 / 腾讯地图瓦片 / 百度地图瓦片 / Nominatim / 高德与腾讯 WebService 搜索
 
 > **免责声明**：本项目仅供学习研究 Android 系统定位架构、LSPosed/libxposed API 102 开发与地理信息应用测试使用，请遵守当地法律法规及服务条款，切勿用于任何违规用途。
