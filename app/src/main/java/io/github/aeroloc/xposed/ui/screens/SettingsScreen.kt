@@ -92,8 +92,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
-private const val PROJECT_GITHUB_URL = "https://github.com/YuleBest/AeroLoc"
-private const val PROJECT_ISSUES_URL = "https://github.com/YuleBest/AeroLoc/issues"
+private const val PROJECT_GITHUB_URL = "https://github.com/YuleBest/AeroLoc-Fork"
+private const val PROJECT_ISSUES_URL = "https://github.com/YuleBest/AeroLoc-Fork/issues"
 private const val UPSTREAM_GITHUB_URL = "https://github.com/Tomorisuki2333/AeroLoc"
 private const val MIUIX_GITHUB_URL = "https://github.com/compose-miuix-ui/miuix"
 private const val LIBXPOSED_GITHUB_URL = "https://github.com/libxposed/api"
@@ -903,7 +903,7 @@ private fun AboutPage(
             )
             ArrowPreference(
                 title = "源代码",
-                summary = "YuleBest/AeroLoc",
+                summary = "YuleBest/AeroLoc-Fork",
                 startAction = { SettingsItemIcon(MiuixIcons.Symbol.Link) },
                 onClick = { uriHandler.openUri(PROJECT_GITHUB_URL) }
             )
