@@ -96,8 +96,9 @@ private const val MAP_RECENTER_DISTANCE_METERS = 1500.0
 private const val MAP_FLING_DECAY_PER_MS = 0.0035f
 private const val MAP_MIN_FLING_VELOCITY_PX_PER_MS = 0.06f
 private const val MAP_MAX_FLING_VELOCITY_PX_PER_MS = 4f
-private const val FRAME_INTERVAL_60_MS = 15L
 private const val FRAME_INTERVAL_60_NANOS = 1_000_000_000L / 60L
+
+private fun frameSlot60(elapsedNanos: Long): Long = elapsedNanos / FRAME_INTERVAL_60_NANOS
 
 class MapZoomController {
     private var nativeZoomIn: (() -> Unit)? = null
@@ -308,17 +309,15 @@ fun TileMapView(
     ) {
         val durationNanos = (durationMs.coerceAtLeast(1L) * 1_000_000.0)
         val startNanos = withFrameNanos { it }
-        var lastAppliedNanos = Long.MIN_VALUE
+        var lastSlot = -1L
         while (true) {
             val now = withFrameNanos { it }
             val progress = ((now - startNanos) / durationNanos).toFloat().coerceIn(0f, 1f)
-            if (latestFrameRateLimitEnabled && progress < 1f &&
-                lastAppliedNanos != Long.MIN_VALUE &&
-                now - lastAppliedNanos < FRAME_INTERVAL_60_NANOS - 1_000_000L
-            ) {
+            val slot = frameSlot60(now - startNanos)
+            if (latestFrameRateLimitEnabled && progress < 1f && slot == lastSlot) {
                 continue
             }
-            lastAppliedNanos = now
+            lastSlot = slot
             onUpdate(easing(progress))
             if (progress >= 1f) break
         }
@@ -432,14 +431,14 @@ fun TileMapView(
         gestureState.flingJob?.cancel()
         gestureState.flingJob = scope.launch {
             var velocity = initialVelocityPxPerMs
+            val startNanos = withFrameNanos { it }
             var lastAppliedNanos = 0L
+            var lastSlot = -1L
             while (velocity.getDistance() > 0.02f) {
                 val now = withFrameNanos { it }
-                if (latestFrameRateLimitEnabled && lastAppliedNanos != 0L &&
-                    now - lastAppliedNanos < FRAME_INTERVAL_60_NANOS - 1_000_000L
-                ) {
-                    continue
-                }
+                val slot = frameSlot60(now - startNanos)
+                if (latestFrameRateLimitEnabled && slot == lastSlot) continue
+                lastSlot = slot
                 val dtMs = if (lastAppliedNanos == 0L) {
                     16f
                 } else {
@@ -613,7 +612,7 @@ fun TileMapView(
                     var pendingZoomFactor = 1f
                     var pendingPinchPan = Offset.Zero
                     var pendingPinchCentroid = down.position
-                    var lastAppliedMs = 0L
+                    var lastAppliedSlot = -1L
                     val velocitySamples = ArrayDeque<Pair<Long, Offset>>()
                     velocitySamples.add(downTimeMs to down.position)
 
@@ -643,13 +642,12 @@ fun TileMapView(
                             }
                             pendingPinchPan += panChange
                             pendingPinchCentroid = centroid
-                            if (!latestFrameRateLimitEnabled || lastAppliedMs == 0L ||
-                                nowMs - lastAppliedMs >= FRAME_INTERVAL_60_MS
-                            ) {
+                            val slot = frameSlot60((nowMs - downTimeMs) * 1_000_000L)
+                            if (!latestFrameRateLimitEnabled || slot != lastAppliedSlot) {
                                 applyPinchStep(pendingZoomFactor, pendingPinchPan, pendingPinchCentroid)
                                 pendingZoomFactor = 1f
                                 pendingPinchPan = Offset.Zero
-                                lastAppliedMs = nowMs
+                                lastAppliedSlot = slot
                             }
                             event.changes.forEach { it.consume() }
                         } else if (!wasMultiTouch) {
@@ -669,14 +667,13 @@ fun TileMapView(
                             if (hasDragged) {
                                 lastSinglePos = change.position
                                 if (dragVec != Offset.Zero) pendingPan += dragVec
-                                if (!latestFrameRateLimitEnabled || lastAppliedMs == 0L ||
-                                    nowMs - lastAppliedMs >= FRAME_INTERVAL_60_MS
-                                ) {
+                                val slot = frameSlot60((nowMs - downTimeMs) * 1_000_000L)
+                                if (!latestFrameRateLimitEnabled || slot != lastAppliedSlot) {
                                     if (pendingPan != Offset.Zero) {
                                         applyDragPx(pendingPan)
                                         pendingPan = Offset.Zero
                                     }
-                                    lastAppliedMs = nowMs
+                                    lastAppliedSlot = slot
                                 }
                                 velocitySamples.add(nowMs to change.position)
                                 while (velocitySamples.size > 1 &&
