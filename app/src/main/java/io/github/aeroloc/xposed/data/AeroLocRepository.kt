@@ -12,6 +12,7 @@ import io.github.aeroloc.xposed.model.CoordSystem
 import io.github.aeroloc.xposed.model.CoordValidator
 import io.github.aeroloc.xposed.model.FavoriteLocation
 import io.github.aeroloc.xposed.model.HookedTargetSnapshot
+import io.github.aeroloc.xposed.model.InstalledAppInfo
 import io.github.aeroloc.xposed.model.LoopMode
 import io.github.aeroloc.xposed.model.MockConfig
 import io.github.aeroloc.xposed.model.RouteWaypoint
@@ -79,8 +80,23 @@ object AeroLocRepository {
     private val _favorites = MutableStateFlow<List<FavoriteLocation>>(emptyList())
     val favorites: StateFlow<List<FavoriteLocation>> = _favorites.asStateFlow()
 
+    private val _favoriteApps = MutableStateFlow<Set<String>>(emptySet())
+    val favoriteApps: StateFlow<Set<String>> = _favoriteApps.asStateFlow()
+
+    private val _installedAppsCache = MutableStateFlow<List<InstalledAppInfo>?>(null)
+    val installedAppsCache: StateFlow<List<InstalledAppInfo>?> = _installedAppsCache.asStateFlow()
+
+    private val _locateOnStartEnabled = MutableStateFlow(true)
+    val locateOnStartEnabled: StateFlow<Boolean> = _locateOnStartEnabled.asStateFlow()
+
     private val _waypoints = MutableStateFlow<List<RouteWaypoint>>(emptyList())
     val waypoints: StateFlow<List<RouteWaypoint>> = _waypoints.asStateFlow()
+
+    private val _canUndoWaypoints = MutableStateFlow(false)
+    val canUndoWaypoints: StateFlow<Boolean> = _canUndoWaypoints.asStateFlow()
+
+    private val waypointUndoStack = ArrayDeque<List<RouteWaypoint>>()
+    private const val MAX_WAYPOINT_UNDO = 20
 
     private val _routeSpeedMps = MutableStateFlow(1.4f)
     val routeSpeedMps: StateFlow<Float> = _routeSpeedMps.asStateFlow()
@@ -747,6 +763,14 @@ object AeroLocRepository {
         }
     }
 
+    fun setLocateOnStartEnabled(enabled: Boolean) {
+        _locateOnStartEnabled.value = enabled
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()
+                ?.putBoolean(ConfigKeys.KEY_LOCATE_ON_START_ENABLED, enabled)?.apply()
+        }
+    }
+
     fun setDefaultSearchProvider(provider: SearchProvider) {
         _defaultSearchProvider.value = provider
         appContext?.let {
@@ -775,6 +799,14 @@ object AeroLocRepository {
         }
     }
 
+    fun nextFavoritePointName(): String {
+        val regex = Regex("^收藏点 (\\d+)$")
+        val maxIndex = _favorites.value
+            .mapNotNull { regex.matchEntire(it.name.trim())?.groupValues?.getOrNull(1)?.toIntOrNull() }
+            .maxOrNull() ?: 0
+        return "收藏点 ${maxIndex + 1}"
+    }
+
     fun addFavorite(name: String, lat: Double, lng: Double, alt: Double) {
         if (!CoordValidator.isValidLat(lat) || !CoordValidator.isValidLng(lng)) return
         val safeAlt = CoordValidator.sanitizeAlt(alt)
@@ -782,6 +814,37 @@ object AeroLocRepository {
         val updated = listOf(item) + _favorites.value
         _favorites.value = updated
         persistFavorites(updated)
+    }
+
+    fun toggleFavoriteApp(packageName: String) {
+        if (packageName.isBlank()) return
+        val updated = _favoriteApps.value.toMutableSet()
+        if (!updated.remove(packageName)) updated.add(packageName)
+        _favoriteApps.value = updated
+        persistFavoriteApps(updated)
+    }
+
+    fun saveInstalledAppsCache(apps: List<InstalledAppInfo>) {
+        _installedAppsCache.value = apps
+        val arr = JSONArray()
+        apps.forEach { app ->
+            arr.put(JSONObject().apply {
+                put("packageName", app.packageName)
+                put("appName", app.appName)
+                put("isSystem", app.isSystem)
+            })
+        }
+        appContext?.let { ctx ->
+            getLocalUiPrefs(ctx)?.edit()
+                ?.putString(ConfigKeys.KEY_INSTALLED_APPS_CACHE_JSON, arr.toString())?.apply()
+        }
+    }
+
+    private fun persistFavoriteApps(packages: Set<String>) {
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()
+                ?.putStringSet(ConfigKeys.KEY_FAVORITE_APPS, packages.toSet())?.apply()
+        }
     }
 
     fun updateFavorite(id: String, name: String, lat: Double, lng: Double, alt: Double) {
@@ -809,24 +872,48 @@ object AeroLocRepository {
         persistFavorites(updated)
     }
 
+    private fun pushWaypointUndo(before: List<RouteWaypoint>) {
+        waypointUndoStack.addLast(before)
+        while (waypointUndoStack.size > MAX_WAYPOINT_UNDO) {
+            waypointUndoStack.removeFirst()
+        }
+        _canUndoWaypoints.value = true
+    }
+
     fun addWaypoint(lat: Double, lng: Double, label: String = "") {
         if (!CoordValidator.isValidLat(lat) || !CoordValidator.isValidLng(lng)) return
-        val index = _waypoints.value.size + 1
+        val before = _waypoints.value
+        val index = before.size + 1
         val wp = RouteWaypoint(UUID.randomUUID().toString(), lat, lng, label.ifBlank { "航点 $index" })
-        val updated = _waypoints.value + wp
+        val updated = before + wp
+        pushWaypointUndo(before)
         _waypoints.value = updated
         persistWaypoints(updated)
     }
 
     fun removeWaypoint(id: String) {
-        val updated = _waypoints.value.filterNot { it.id == id }
+        val before = _waypoints.value
+        val updated = before.filterNot { it.id == id }
+        if (updated.size == before.size) return
+        pushWaypointUndo(before)
         _waypoints.value = updated
         persistWaypoints(updated)
     }
 
     fun clearWaypoints() {
+        val before = _waypoints.value
+        if (before.isEmpty()) return
+        pushWaypointUndo(before)
         _waypoints.value = emptyList()
         persistWaypoints(emptyList())
+    }
+
+    fun undoWaypoints(): Boolean {
+        val previous = waypointUndoStack.removeLastOrNull() ?: return false
+        _waypoints.value = previous
+        _canUndoWaypoints.value = waypointUndoStack.isNotEmpty()
+        persistWaypoints(previous)
+        return true
     }
 
     private fun persistFavorites(items: List<FavoriteLocation>) {
@@ -898,6 +985,35 @@ object AeroLocRepository {
         _amapApiKey.value = prefs.getString(ConfigKeys.KEY_AMAP_API_KEY, "").orEmpty().trim()
         _tencentApiKey.value = prefs.getString(ConfigKeys.KEY_TENCENT_API_KEY, "").orEmpty().trim()
         _tencentMapSdkKey.value = prefs.getString(ConfigKeys.KEY_TENCENT_MAP_SDK_KEY, "").orEmpty().trim()
+        _locateOnStartEnabled.value = prefs.getBoolean(ConfigKeys.KEY_LOCATE_ON_START_ENABLED, true)
+        _favoriteApps.value = prefs.getStringSet(ConfigKeys.KEY_FAVORITE_APPS, emptySet())
+            ?.toSet()
+            ?: emptySet()
+
+        val appsCacheJson = prefs.getString(ConfigKeys.KEY_INSTALLED_APPS_CACHE_JSON, null)
+        if (!appsCacheJson.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(appsCacheJson)
+                val list = mutableListOf<InstalledAppInfo>()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val pkg = obj.optString("packageName", "")
+                    if (pkg.isBlank()) continue
+                    list.add(
+                        InstalledAppInfo(
+                            packageName = pkg,
+                            appName = obj.optString("appName", pkg),
+                            isSystem = obj.optBoolean("isSystem", false)
+                        )
+                    )
+                }
+                _installedAppsCache.value = list
+            }.onFailure {
+                _installedAppsCache.value = null
+            }
+        } else {
+            _installedAppsCache.value = null
+        }
 
         val favJson = prefs.getString(ConfigKeys.KEY_FAVORITES_JSON, null)
         if (!favJson.isNullOrBlank()) {

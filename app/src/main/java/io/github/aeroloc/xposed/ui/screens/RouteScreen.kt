@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.engine.RouteSimulator
+import io.github.aeroloc.xposed.model.LatLng
 import io.github.aeroloc.xposed.model.LoopMode
 import io.github.aeroloc.xposed.model.SpeedPreset
 import io.github.aeroloc.xposed.ui.components.AeroListItem
@@ -42,6 +44,7 @@ import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.components.TileMapView
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
+import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.tabularDisplayStyle
 import io.github.aeroloc.xposed.ui.theme.tabularMonoStyle
@@ -59,6 +62,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Pause
 import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.icon.symbol.Power
+import top.yukonga.miuix.kmp.icon.symbol.Undo
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -71,11 +75,13 @@ fun RouteScreen(
     onShowMessage: (String) -> Unit
 ) {
     val isDark = LocalAeroLocDark.current
+    val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
 
     val config by AeroLocRepository.config.collectAsState()
     val tileProvider by AeroLocRepository.tileProvider.collectAsState()
     val mapFrameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsState()
     val waypoints by AeroLocRepository.waypoints.collectAsState()
+    val canUndoWaypoints by AeroLocRepository.canUndoWaypoints.collectAsState()
     val routeSpeed by AeroLocRepository.routeSpeedMps.collectAsState()
     val loopMode by AeroLocRepository.loopMode.collectAsState()
     val routeState by RouteSimulator.state.collectAsState()
@@ -92,6 +98,9 @@ fun RouteScreen(
 
     var sizeDraft by remember { mutableFloatStateOf(joystickSize) }
     LaunchedEffect(joystickSize) { sizeDraft = joystickSize }
+
+    var pendingFavoritePoint by remember { mutableStateOf<LatLng?>(null) }
+    var pendingFavoriteName by remember { mutableStateOf("") }
 
     val totalMeters = RouteSimulator.computeTotalDistance(waypoints.map { it.latitude to it.longitude })
     val activePresetIndex = SpeedPreset.entries.indexOfFirst { kotlin.math.abs(it.speedMps - speedDraft) < 0.3f }
@@ -267,6 +276,10 @@ fun RouteScreen(
                 frameRateLimitEnabled = mapFrameRateLimitEnabled,
                 waypoints = waypoints,
                 routeMode = true,
+                onMapLongPressWgs84 = { lat, lng ->
+                    pendingFavoritePoint = LatLng(lat, lng)
+                    pendingFavoriteName = AeroLocRepository.nextFavoritePointName()
+                },
                 onMapTapWgs84 = { lat, lng ->
                     if (isWaypointsLocked) {
                         onShowMessage("轨迹运行中，停止后可编辑航点")
@@ -279,6 +292,49 @@ fun RouteScreen(
                     .fillMaxWidth()
                     .aspectRatio(1f)
             )
+        }
+
+        // 2.1 Undo / Clear route waypoint controls directly below the map
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AeroSecondaryButton(
+                modifier = Modifier.weight(1f),
+                enabled = !isWaypointsLocked && canUndoWaypoints,
+                onClick = {
+                    if (AeroLocRepository.undoWaypoints()) {
+                        onShowMessage("已撤销上一步航点操作")
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.Undo.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("撤销", maxLines = 1)
+            }
+            AeroSecondaryButton(
+                modifier = Modifier.weight(1f),
+                enabled = !isWaypointsLocked && waypoints.isNotEmpty(),
+                onClick = {
+                    AeroLocRepository.clearWaypoints()
+                    onShowMessage("已清空全部航点")
+                }
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("清空", maxLines = 1)
+            }
         }
 
         // 3. Speed & Loop Mode Controls
@@ -378,22 +434,6 @@ fun RouteScreen(
                         }
                     )
                 }
-                    Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    AeroSecondaryButton(
-                        enabled = !isWaypointsLocked,
-                        onClick = {
-                            AeroLocRepository.clearWaypoints()
-                            onShowMessage("已清空全部航点")
-                        }
-                    ) {
-                        Text("清空全部航点", maxLines = 1)
-                    }
-                }
             }
         }
 
@@ -454,4 +494,24 @@ fun RouteScreen(
             }
         }
     }
+
+    FavoritePointConfirmDialog(
+        point = pendingFavoritePoint,
+        name = pendingFavoriteName,
+        backdrop = backdrop.takeIf { backgroundBlurEnabled },
+        onDismiss = { pendingFavoritePoint = null },
+        onConfirm = {
+            val point = pendingFavoritePoint
+            if (point != null) {
+                AeroLocRepository.addFavorite(
+                    name = pendingFavoriteName,
+                    lat = point.lat,
+                    lng = point.lng,
+                    alt = config.altitude
+                )
+                pendingFavoritePoint = null
+                onShowMessage("已收藏为 $pendingFavoriteName")
+            }
+        }
+    )
 }

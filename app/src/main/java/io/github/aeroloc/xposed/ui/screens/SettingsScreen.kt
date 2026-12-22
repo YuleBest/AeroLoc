@@ -73,6 +73,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Key
 import top.yukonga.miuix.kmp.icon.symbol.Keyboard
 import top.yukonga.miuix.kmp.icon.symbol.Layers
 import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.Location
 import top.yukonga.miuix.kmp.icon.symbol.MapAlbum
 import top.yukonga.miuix.kmp.icon.symbol.Pin
 import top.yukonga.miuix.kmp.icon.symbol.Processor
@@ -310,6 +311,7 @@ private fun SettingsRootPage(
     onNavigate: (AppRoute) -> Unit
 ) {
     val config by AeroLocRepository.config.collectAsState()
+    val locateOnStartEnabled by AeroLocRepository.locateOnStartEnabled.collectAsState()
     val scrollState = rememberScrollState()
 
     Column(
@@ -368,7 +370,20 @@ private fun SettingsRootPage(
             )
         }
 
-        // 2. Secondary page entries in the required order
+        // 2. Startup behavior
+        SectionGroup(title = "启动行为") {
+            SwitchPreference(
+                title = "启动时定位",
+                summary = "打开 AeroLoc 时自动获取一次真实位置并更新当前坐标",
+                checked = locateOnStartEnabled,
+                onCheckedChange = { checked ->
+                    AeroLocRepository.setLocateOnStartEnabled(checked)
+                },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Location) }
+            )
+        }
+
+        // 3. Secondary page entries in the required order
         Card(
             modifier = Modifier
                 .fillMaxWidth()

@@ -65,6 +65,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.engine.JoystickOverlayService
+import io.github.aeroloc.xposed.engine.RouteSimulator
 import io.github.aeroloc.xposed.model.CoordSystem
 import io.github.aeroloc.xposed.model.CoordTransform
 import io.github.aeroloc.xposed.model.CoordValidator
@@ -166,6 +167,8 @@ fun LocationScreen(
     val favorites by AeroLocRepository.favorites.collectAsState()
     val joystickRunning by JoystickOverlayService.isRunning.collectAsState()
     val joystickError by JoystickOverlayService.serviceError.collectAsState()
+    val routeState by RouteSimulator.state.collectAsState()
+    val isRouteSimulating = routeState.isRunning
 
     // Reconcile overlay service running state safely on resume
     DisposableEffect(lifecycleOwner) {
@@ -210,7 +213,9 @@ fun LocationScreen(
     var locatingReal by remember { mutableStateOf(false) }
 
     val performRealLocate: () -> Unit = {
-        if (!locatingReal) {
+        if (isRouteSimulating) {
+            onShowMessage("轨迹模拟中，定位页坐标设置已禁用")
+        } else if (!locatingReal) {
             locatingReal = true
             scope.launch {
                 val result = RealLocationFetcher.getCurrentLocation(context)
@@ -372,6 +377,16 @@ fun LocationScreen(
     var editFavLng by remember { mutableStateOf("") }
     var editFavAlt by remember { mutableStateOf("") }
 
+    var pendingFavoritePoint by remember { mutableStateOf<LatLng?>(null) }
+    var pendingFavoriteName by remember { mutableStateOf("") }
+
+    val handleMapLongPress: (Double, Double) -> Unit = { wgsLat, wgsLng ->
+        if (!isRouteSimulating) {
+            pendingFavoritePoint = LatLng(wgsLat, wgsLng)
+            pendingFavoriteName = AeroLocRepository.nextFavoritePointName()
+        }
+    }
+
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -467,8 +482,12 @@ fun LocationScreen(
                 mapKey = tencentMapSdkKey,
                 bottomInset = sheetHeightDp,
                 frameRateLimitEnabled = mapFrameRateLimitEnabled,
+                interactionEnabled = !isRouteSimulating,
+                onMapLongPressWgs84 = handleMapLongPress,
                 onMapTapWgs84 = { wgsLat, wgsLng ->
-                    AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
+                    if (!isRouteSimulating) {
+                        AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
+                    }
                 },
                 zoomController = mapZoomController,
                 modifier = Modifier.fillMaxSize()
@@ -480,14 +499,31 @@ fun LocationScreen(
                 tileProvider = tileProvider,
                 isDark = isDark,
                 frameRateLimitEnabled = mapFrameRateLimitEnabled,
+                interactionEnabled = !isRouteSimulating,
+                onMapLongPressWgs84 = handleMapLongPress,
                 onMapTapWgs84 = { wgsLat, wgsLng ->
-                    AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
+                    if (!isRouteSimulating) {
+                        AeroLocRepository.updateLiveCoordinates(wgsLat, wgsLng, forceLocalFlush = true)
+                    }
                 },
                 zoomController = mapZoomController,
                 overlayTopPadding = mapTopInset,
                 bottomInset = sheetHeightDp,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+
+        if (isRouteSimulating) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = mapTopInset + 12.dp, start = 16.dp, end = 16.dp)
+            ) {
+                StatusPill(
+                    text = "轨迹模拟中 · 定位页地图与坐标设置已锁定",
+                    dotColor = AtmosphericTokens.statusWarning(isDark)
+                )
+            }
         }
 
         }
@@ -616,6 +652,7 @@ fun LocationScreen(
                             accent = AtmosphericTokens.statusSuccess(isDark),
                             backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
                             loading = locatingReal,
+                            enabled = !isRouteSimulating,
                             onClick = requestRealLocate,
                             modifier = Modifier.weight(1f)
                         )
@@ -716,7 +753,8 @@ fun LocationScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable {
+                                            .graphicsLayer { alpha = if (isRouteSimulating) 0.45f else 1f }
+                                            .clickable(enabled = !isRouteSimulating) {
                                                 AeroLocRepository.updateLiveCoordinates(
                                                     result.lat,
                                                     result.lng,
@@ -763,13 +801,17 @@ fun LocationScreen(
                                     }
                                     AeroListItem(
                                         onClick = {
-                                            AeroLocRepository.updateLiveCoordinates(
-                                                fav.latitude,
-                                                fav.longitude,
-                                                fav.altitude,
-                                                forceLocalFlush = true
-                                            )
-                                            onShowMessage("已切换至 ${fav.name}")
+                                            if (isRouteSimulating) {
+                                                onShowMessage("轨迹模拟中，定位页坐标设置已禁用")
+                                            } else {
+                                                AeroLocRepository.updateLiveCoordinates(
+                                                    fav.latitude,
+                                                    fav.longitude,
+                                                    fav.altitude,
+                                                    forceLocalFlush = true
+                                                )
+                                                onShowMessage("已切换至 ${fav.name}")
+                                            }
                                         },
                                         onLongClick = {
                                             editFavId = fav.id
@@ -821,7 +863,11 @@ fun LocationScreen(
                                 tabs = CoordSystem.entries.map { it.label },
                                 selectedIndex = coordSystem.ordinal,
                                 onSelect = { idx ->
-                                    CoordSystem.entries.getOrNull(idx)?.let { AeroLocRepository.setCoordSystem(it) }
+                                    if (isRouteSimulating) {
+                                        onShowMessage("轨迹模拟中，定位页坐标设置已禁用")
+                                    } else {
+                                        CoordSystem.entries.getOrNull(idx)?.let { AeroLocRepository.setCoordSystem(it) }
+                                    }
                                 },
                                 backdrop = mapBackdrop,
                                 modifier = Modifier
@@ -844,7 +890,8 @@ fun LocationScreen(
                                             .onFocusChanged { latFocused = it.isFocused },
                                         value = latInput,
                                         onValueChange = { latInput = it },
-                                        label = "纬度"
+                                        label = "纬度",
+                                        enabled = !isRouteSimulating
                                     )
                                     AeroGlassTextField(
                                         modifier = Modifier
@@ -852,7 +899,8 @@ fun LocationScreen(
                                             .onFocusChanged { lngFocused = it.isFocused },
                                         value = lngInput,
                                         onValueChange = { lngInput = it },
-                                        label = "经度"
+                                        label = "经度",
+                                        enabled = !isRouteSimulating
                                     )
                                 }
                                 AeroGlassTextField(
@@ -861,13 +909,15 @@ fun LocationScreen(
                                         .onFocusChanged { altFocused = it.isFocused },
                                     value = altInput,
                                     onValueChange = { altInput = it },
-                                    label = "海拔 (米)"
+                                    label = "海拔 (米)",
+                                    enabled = !isRouteSimulating
                                 )
                             }
                             AeroPrimaryButton(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
+                                enabled = !isRouteSimulating,
                                 onClick = {
                                     val parsedLat = CoordValidator.parseFiniteDouble(latInput)
                                     val parsedLng = CoordValidator.parseFiniteDouble(lngInput)
@@ -907,6 +957,27 @@ fun LocationScreen(
             }
         }
     }
+
+    // Persistent Glass Dialog for favoriting a long-pressed map point
+    FavoritePointConfirmDialog(
+        point = pendingFavoritePoint,
+        name = pendingFavoriteName,
+        backdrop = backdrop.takeIf { backgroundBlurEnabled },
+        onDismiss = { pendingFavoritePoint = null },
+        onConfirm = {
+            val point = pendingFavoritePoint
+            if (point != null) {
+                AeroLocRepository.addFavorite(
+                    name = pendingFavoriteName,
+                    lat = point.lat,
+                    lng = point.lng,
+                    alt = config.altitude
+                )
+                pendingFavoritePoint = null
+                onShowMessage("已收藏为 $pendingFavoriteName")
+            }
+        }
+    )
 
     // Persistent Glass Dialog for adding favorite
     GlassDialog(
@@ -1063,14 +1134,16 @@ private fun QuickActionItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
-    loading: Boolean = false
+    loading: Boolean = false,
+    enabled: Boolean = true
 ) {
     Column(
         modifier = modifier.padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         GlassIconButton(
-            onClick = { if (!loading) onClick() },
+            onClick = { if (enabled && !loading) onClick() },
+            modifier = Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.45f },
             backdrop = backdrop,
             size = 48.dp
         ) {
@@ -1084,7 +1157,13 @@ private fun QuickActionItem(
                     imageVector = icon,
                     contentDescription = label,
                     modifier = Modifier.size(24.dp),
-                    tint = if (active) accent else MiuixTheme.colorScheme.onSurface
+                    tint = if (!enabled) {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    } else if (active) {
+                        accent
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    }
                 )
             }
         }
@@ -1092,7 +1171,11 @@ private fun QuickActionItem(
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurface,
+            color = if (enabled) {
+                MiuixTheme.colorScheme.onSurface
+            } else {
+                MiuixTheme.colorScheme.onSurfaceVariantSummary
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

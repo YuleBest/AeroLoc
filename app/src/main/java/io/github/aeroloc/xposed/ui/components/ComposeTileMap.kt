@@ -1,6 +1,9 @@
 package io.github.aeroloc.xposed.ui.components
 
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.LruCache
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -47,6 +50,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -246,6 +251,7 @@ private class MapGestureState {
     var animationJob: Job? = null
     var flingJob: Job? = null
     var pendingTapJob: Job? = null
+    var pendingLongPressJob: Job? = null
     var lastTapUpMs: Long = 0L
     var lastTapPos: Offset = Offset.Zero
 
@@ -259,6 +265,11 @@ private class MapGestureState {
     fun cancelPendingTap() {
         pendingTapJob?.cancel()
         pendingTapJob = null
+    }
+
+    fun cancelPendingLongPress() {
+        pendingLongPressJob?.cancel()
+        pendingLongPressJob = null
     }
 }
 
@@ -275,6 +286,8 @@ fun TileMapView(
     tileProvider: TileProvider,
     isDark: Boolean,
     frameRateLimitEnabled: Boolean = false,
+    interactionEnabled: Boolean = true,
+    onMapLongPressWgs84: ((Double, Double) -> Unit)? = null,
     waypoints: List<RouteWaypoint> = emptyList(),
     routeMode: Boolean = false,
     onMapTapWgs84: (Double, Double) -> Unit,
@@ -296,7 +309,9 @@ fun TileMapView(
 
     val latestTileProvider by rememberUpdatedState(tileProvider)
     val latestOnMapTap by rememberUpdatedState(onMapTapWgs84)
+    val latestOnMapLongPress by rememberUpdatedState(onMapLongPressWgs84)
     val latestFrameRateLimitEnabled by rememberUpdatedState(frameRateLimitEnabled)
+    val latestInteractionEnabled by rememberUpdatedState(interactionEnabled)
     val latestBottomInsetCss by rememberUpdatedState(bottomInset.value.toDouble())
 
     val gestureState = remember { MapGestureState() }
@@ -347,6 +362,7 @@ fun TileMapView(
     }
 
     fun startPanToWgs84(targetLat: Double, targetLng: Double) {
+        if (!latestInteractionEnabled) return
         val provider = latestTileProvider
         val z = clampZoomFor(provider, zoom)
         if (z != zoom) zoom = z
@@ -553,8 +569,8 @@ fun TileMapView(
 
     DisposableEffect(zoomController) {
         zoomController?.attachCanvas(
-            onZoomIn = { startZoomBy(1.0, null) },
-            onZoomOut = { startZoomBy(-1.0, null) },
+            onZoomIn = { if (latestInteractionEnabled) startZoomBy(1.0, null) },
+            onZoomOut = { if (latestInteractionEnabled) startZoomBy(-1.0, null) },
             onAnimateToWgs84 = { lat, lng -> startPanToWgs84(lat, lng) }
         )
         onDispose {
@@ -566,6 +582,7 @@ fun TileMapView(
         onDispose {
             gestureState.cancelAnimations()
             gestureState.cancelPendingTap()
+            gestureState.cancelPendingLongPress()
         }
     }
 
@@ -582,9 +599,20 @@ fun TileMapView(
     val gridLineColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF007AFF).copy(alpha = 0.10f)
     val accentColor = if (isDark) Color(0xFF2B8EFF) else Color(0xFF007AFF)
     val waypointColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+    val routeStartColor = Color(0xFF16A34A)
+    val routeEndColor = Color(0xFFEF4444)
     val overlayScrim = if (isDark) Color(0xE60A0C0B) else Color(0xEBFFFFFF)
     val overlayTextColor = MiuixTheme.colorScheme.onSurface
     val warnColor = AtmosphericTokens.statusWarning(isDark)
+    val routeLabelTextPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+    }
+    val routeBadgeBgPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    }
 
     Box(
         modifier = modifier
@@ -592,9 +620,11 @@ fun TileMapView(
             .background(mapBgColor)
             .border(0.75.dp, mapBorderColor, mapShape)
             .onSizeChanged { canvasSize = it }
-            .pointerInput(density) {
+            .pointerInput(interactionEnabled, density) {
+                if (!interactionEnabled) return@pointerInput
                 val tapSlop = viewConfiguration.touchSlop * 0.65f
                 val doubleTapSlop = MAP_DOUBLE_TAP_SLOP_DP * density
+                val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val downTimeMs = SystemClock.uptimeMillis()
@@ -602,11 +632,13 @@ fun TileMapView(
                     val isDoubleTapCandidate = previousTapAge in 0L..MAP_SINGLE_TAP_DELAY_MS &&
                         (down.position - gestureState.lastTapPos).getDistance() <= doubleTapSlop
                     gestureState.cancelPendingTap()
+                    gestureState.cancelPendingLongPress()
                     gestureState.cancelAnimations()
                     if (!isDoubleTapCandidate) gestureState.lastTapUpMs = 0L
 
                     var hasDragged = false
                     var wasMultiTouch = false
+                    var longPressTriggered = false
                     var lastSinglePos = down.position
                     var pendingPan = Offset.Zero
                     var pendingZoomFactor = 1f
@@ -615,6 +647,20 @@ fun TileMapView(
                     var lastAppliedSlot = -1L
                     val velocitySamples = ArrayDeque<Pair<Long, Offset>>()
                     velocitySamples.add(downTimeMs to down.position)
+
+                    if (latestOnMapLongPress != null) {
+                        gestureState.pendingLongPressJob = scope.launch {
+                            delay(longPressTimeoutMs)
+                            gestureState.pendingLongPressJob = null
+                            if (!hasDragged && !wasMultiTouch) {
+                                longPressTriggered = true
+                                gestureState.lastTapUpMs = 0L
+                                gestureState.cancelPendingTap()
+                                val point = screenToWgs84(down.position) ?: return@launch
+                                latestOnMapLongPress?.invoke(point.lat, point.lng)
+                            }
+                        }
+                    }
 
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Main)
@@ -629,9 +675,14 @@ fun TileMapView(
                             }
                             break
                         }
+                        if (longPressTriggered) {
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
 
                         if (pressed.size >= 2) {
                             wasMultiTouch = true
+                            gestureState.cancelPendingLongPress()
                             hasDragged = true
                             pendingPan = Offset.Zero
                             val zoomChange = event.calculateZoom()
@@ -657,6 +708,7 @@ fun TileMapView(
                                 val total = change.position - down.position
                                 if (total.getDistance() > tapSlop) {
                                     hasDragged = true
+                                    gestureState.cancelPendingLongPress()
                                     total
                                 } else {
                                     Offset.Zero
@@ -690,6 +742,7 @@ fun TileMapView(
                             pendingPinchPan = Offset.Zero
                         }
                     }
+                    gestureState.cancelPendingLongPress()
 
                     if (!wasMultiTouch) {
                         if (pendingPan != Offset.Zero) {
@@ -725,7 +778,7 @@ fun TileMapView(
                         applyPinchStep(pendingZoomFactor, pendingPinchPan, pendingPinchCentroid)
                     }
 
-                    if (!hasDragged && !wasMultiTouch) {
+                    if (!hasDragged && !wasMultiTouch && !longPressTriggered) {
                         if (isDoubleTapCandidate) {
                             gestureState.lastTapUpMs = 0L
                             gestureState.cancelPendingTap()
@@ -738,6 +791,7 @@ fun TileMapView(
                                 delay(MAP_SINGLE_TAP_DELAY_MS)
                                 gestureState.pendingTapJob = null
                                 gestureState.lastTapUpMs = 0L
+                                if (!latestInteractionEnabled) return@launch
                                 val tapped = screenToWgs84(tapPos) ?: return@launch
                                 latestOnMapTap(tapped.lat, tapped.lng)
                             }
@@ -871,6 +925,41 @@ fun TileMapView(
                         null
                     }
                 }
+                val nativeCanvas = drawContext.canvas.nativeCanvas
+                fun drawPillBadge(
+                    text: String,
+                    center: Offset,
+                    backgroundColor: Color,
+                    fontSizePx: Float
+                ) {
+                    routeLabelTextPaint.textSize = fontSizePx
+                    val textWidth = routeLabelTextPaint.measureText(text)
+                    val fm = routeLabelTextPaint.fontMetrics
+                    val textHeight = fm.descent - fm.ascent
+                    val padH = 5.dp.toPx()
+                    val padV = 2.dp.toPx()
+                    val rect = RectF(
+                        center.x - textWidth / 2f - padH,
+                        center.y - textHeight / 2f - padV,
+                        center.x + textWidth / 2f + padH,
+                        center.y + textHeight / 2f + padV
+                    )
+                    routeBadgeBgPaint.color = backgroundColor.toArgb()
+                    nativeCanvas.drawRoundRect(
+                        rect,
+                        rect.height() / 2f,
+                        rect.height() / 2f,
+                        routeBadgeBgPaint
+                    )
+                    routeLabelTextPaint.color = Color.White.toArgb()
+                    nativeCanvas.drawText(
+                        text,
+                        center.x,
+                        center.y - (fm.ascent + fm.descent) / 2f,
+                        routeLabelTextPaint
+                    )
+                }
+
                 if (points.size >= 2) {
                     val path = Path().apply {
                         moveTo(points[0].x, points[0].y)
@@ -896,10 +985,105 @@ fun TileMapView(
                             join = StrokeJoin.Round
                         )
                     )
+
+                    val arrowSize = 8.5.dp.toPx()
+                    val spacingPx = 110.dp.toPx()
+                    val minArrowSegmentPx = 22.dp.toPx()
+                    for (i in 0 until points.size - 1) {
+                        val p1 = points[i]
+                        val p2 = points[i + 1]
+                        val seg = p2 - p1
+                        val segLen = seg.getDistance()
+                        if (segLen < minArrowSegmentPx) continue
+                        val unit = Offset(seg.x / segLen, seg.y / segLen)
+                        val perp = Offset(-unit.y, unit.x)
+                        val arrowCount = (segLen / spacingPx).toInt().coerceIn(1, 4)
+                        for (a in 0 until arrowCount) {
+                            val t = (a + 0.5f) / arrowCount
+                            val center = p1 + unit * (segLen * t)
+                            val tip = center + unit * (arrowSize * 0.5f)
+                            val back = center - unit * (arrowSize * 0.5f)
+                            val left = back + perp * (arrowSize * 0.58f)
+                            val right = back - perp * (arrowSize * 0.58f)
+                            val arrowPath = Path().apply {
+                                moveTo(left.x, left.y)
+                                lineTo(tip.x, tip.y)
+                                lineTo(right.x, right.y)
+                            }
+                            drawPath(
+                                path = arrowPath,
+                                color = Color.White.copy(alpha = 0.92f),
+                                style = Stroke(
+                                    width = 6.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                            drawPath(
+                                path = arrowPath,
+                                color = accentColor.copy(alpha = 0.97f),
+                                style = Stroke(
+                                    width = 3.5.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                        }
+                    }
                 }
-                points.forEach { pt ->
-                    drawCircle(color = Color.White, radius = 6.5.dp.toPx(), center = pt)
-                    drawCircle(color = waypointColor, radius = 4.8.dp.toPx(), center = pt)
+
+                val markerRadius = 10.5.dp.toPx()
+                val markerRing = 2.dp.toPx()
+                points.forEachIndexed { idx, pt ->
+                    val fillColor = when {
+                        idx == 0 -> routeStartColor
+                        idx == points.lastIndex -> routeEndColor
+                        else -> waypointColor
+                    }
+                    drawCircle(
+                        color = Color.White,
+                        radius = markerRadius + markerRing,
+                        center = pt
+                    )
+                    drawCircle(
+                        color = fillColor,
+                        radius = markerRadius,
+                        center = pt
+                    )
+                    val numberText = "${idx + 1}"
+                    routeLabelTextPaint.textSize =
+                        (if (numberText.length > 1) 9.sp else 10.5.sp).toPx()
+                    val numberMetrics = routeLabelTextPaint.fontMetrics
+                    routeLabelTextPaint.color = Color.White.toArgb()
+                    nativeCanvas.drawText(
+                        numberText,
+                        pt.x,
+                        pt.y - (numberMetrics.ascent + numberMetrics.descent) / 2f,
+                        routeLabelTextPaint
+                    )
+                    val badgeText = when {
+                        points.size == 1 -> "起/终"
+                        idx == 0 -> "起点"
+                        idx == points.lastIndex -> "终点"
+                        else -> null
+                    }
+                    if (badgeText != null) {
+                        val placeAbove = pt.y > markerRadius + 40.dp.toPx()
+                        val badgeCenter = Offset(
+                            pt.x,
+                            if (placeAbove) {
+                                pt.y - markerRadius - 16.dp.toPx()
+                            } else {
+                                pt.y + markerRadius + 16.dp.toPx()
+                            }
+                        )
+                        drawPillBadge(
+                            text = badgeText,
+                            center = badgeCenter,
+                            backgroundColor = fillColor.copy(alpha = 0.96f),
+                            fontSizePx = 9.sp.toPx()
+                        )
+                    }
                 }
             }
 

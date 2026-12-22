@@ -1,7 +1,10 @@
 package io.github.aeroloc.xposed.ui.screens
 
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -46,9 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.AppOverride
 import io.github.aeroloc.xposed.model.CoordValidator
@@ -84,11 +83,14 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppData
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 
 class AppsToolbarActions {
@@ -106,12 +108,15 @@ fun AppsScreen(
     toolbarActions: AppsToolbarActions
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val config by AeroLocRepository.config.collectAsState()
+    val favoriteApps by AeroLocRepository.favoriteApps.collectAsState()
 
-    var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
+    var installedApps by remember {
+        mutableStateOf(AeroLocRepository.installedAppsCache.value.orEmpty())
+    }
     var appIcons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
-    var reloadTrigger by remember { mutableIntStateOf(0) }
+    var refreshRequest by remember { mutableIntStateOf(0) }
+    var refreshByUser by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by rememberSaveable { mutableStateOf(false) }
     var isRefreshing by rememberSaveable { mutableStateOf(false) }
@@ -175,71 +180,45 @@ fun AppsScreen(
         }
     }
 
-    // Reload installed apps automatically whenever returning to the app
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                reloadTrigger++
+    // First open uses the persisted cache; only explicit refresh rescans installed apps.
+    LaunchedEffect(refreshRequest) {
+        if (refreshRequest == 0) {
+            val cached = AeroLocRepository.installedAppsCache.value
+            if (cached != null) {
+                installedApps = cached
+                appIcons = withContext(Dispatchers.IO) {
+                    loadCachedAppIcons(context, cached)
+                }
+                return@LaunchedEffect
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    LaunchedEffect(reloadTrigger) {
         val previousIcons = appIcons
         val loaded = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-            val rawApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getInstalledApplications(0)
-            }
-            val icons = HashMap<String, ImageBitmap>(rawApps.size)
-            val apps = rawApps
-                .filter { it.packageName != context.packageName }
-                .map { info ->
-                    val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                    val icon = previousIcons[info.packageName] ?: runCatching {
-                        pm.getApplicationIcon(info)
-                            .toBitmap(width = 128, height = 128)
-                            .asImageBitmap()
-                    }.getOrNull()
-                    if (icon != null) icons[info.packageName] = icon
-                    InstalledAppInfo(
-                        packageName = info.packageName,
-                        appName = pm.getApplicationLabel(info).toString(),
-                        isSystem = isSys
-                    )
-                }
-                .sortedWith(
-                    compareByDescending<InstalledAppInfo> { config.targetPackages.contains(it.packageName) }
-                        .thenBy { it.appName.lowercase(Locale.getDefault()) }
-                )
-            apps to icons
+            scanInstalledApps(context, previousIcons)
         }
         installedApps = loaded.first
         appIcons = loaded.second
-        if (isRefreshing) {
+        AeroLocRepository.saveInstalledAppsCache(loaded.first)
+        if (refreshByUser) {
+            refreshByUser = false
             isRefreshing = false
             onShowMessage("已刷新已安装应用列表")
         }
     }
 
-    val filteredApps = remember(installedApps, searchQuery, showSystemApps, config.targetPackages) {
+    val filteredApps = remember(installedApps, searchQuery, showSystemApps, config.targetPackages, favoriteApps) {
         val q = searchQuery.trim().lowercase(Locale.getDefault())
         installedApps
             .filter { app ->
-                (showSystemApps || !app.isSystem || config.targetPackages.contains(app.packageName)) &&
+                (showSystemApps || !app.isSystem || config.targetPackages.contains(app.packageName) ||
+                    favoriteApps.contains(app.packageName)) &&
                     (q.isEmpty() ||
                         app.appName.lowercase(Locale.getDefault()).contains(q) ||
                         app.packageName.lowercase(Locale.getDefault()).contains(q))
             }
             .sortedWith(
-                compareByDescending<InstalledAppInfo> { config.targetPackages.contains(it.packageName) }
+                compareByDescending<InstalledAppInfo> { favoriteApps.contains(it.packageName) }
+                    .thenByDescending { config.targetPackages.contains(it.packageName) }
                     .thenBy { it.appName.lowercase(Locale.getDefault()) }
             )
     }
@@ -303,7 +282,8 @@ fun AppsScreen(
         isRefreshing = isRefreshing,
         onRefresh = {
             isRefreshing = true
-            reloadTrigger++
+            refreshByUser = true
+            refreshRequest++
         },
         modifier = Modifier.fillMaxSize(),
         pullToRefreshState = pullToRefreshState,
@@ -334,7 +314,8 @@ fun AppsScreen(
                     IconButton(
                         onClick = {
                             isRefreshing = true
-                            reloadTrigger++
+                            refreshByUser = true
+                            refreshRequest++
                         }
                     ) {
                         Icon(
@@ -378,6 +359,7 @@ fun AppsScreen(
                 key = { _, app -> app.packageName }
             ) { index, app ->
                 val isTargeted = config.targetPackages.contains(app.packageName)
+                val isFavorite = favoriteApps.contains(app.packageName)
                 val override = config.appOverrides[app.packageName]
 
                 GroupedCardSegment(
@@ -421,6 +403,33 @@ fun AppsScreen(
                         },
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        AeroLocRepository.toggleFavoriteApp(app.packageName)
+                                        onShowMessage(
+                                            if (isFavorite) {
+                                                "已取消收藏 ${app.appName}"
+                                            } else {
+                                                "已收藏 ${app.appName}"
+                                            }
+                                        )
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFavorite) {
+                                            MiuixIcons.Symbol.FavoritesFill.toImageVector()
+                                        } else {
+                                            MiuixIcons.Symbol.Favorites.toImageVector()
+                                        },
+                                        contentDescription = if (isFavorite) "取消收藏应用" else "收藏应用",
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (isFavorite) {
+                                            MiuixTheme.colorScheme.primary
+                                        } else {
+                                            MiuixTheme.colorScheme.onSurfaceVariantActions
+                                        }
+                                    )
+                                }
                                 IconButton(
                                     onClick = {
                                         editingPkg = app.packageName
@@ -696,6 +705,85 @@ fun AppsScreen(
             }
         }
     }
+}
+
+private const val APP_ICON_CACHE_DIR = "app_icons"
+private const val APP_ICON_CACHE_PX = 128
+
+private fun appIconCacheDir(context: Context): File =
+    File(context.cacheDir, APP_ICON_CACHE_DIR).apply { mkdirs() }
+
+private fun appIconCacheFile(context: Context, packageName: String): File =
+    File(appIconCacheDir(context), "$packageName.png")
+
+private fun readCachedAppIcon(context: Context, packageName: String): ImageBitmap? =
+    runCatching {
+        val file = appIconCacheFile(context, packageName)
+        if (!file.isFile) null else BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+    }.getOrNull()
+
+private fun writeCachedAppIcon(context: Context, packageName: String, bitmap: Bitmap) {
+    runCatching {
+        FileOutputStream(appIconCacheFile(context, packageName)).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+    }
+}
+
+private fun loadCachedAppIcons(context: Context, apps: List<InstalledAppInfo>): Map<String, ImageBitmap> {
+    val icons = HashMap<String, ImageBitmap>(apps.size)
+    val pm = context.packageManager
+    apps.forEach { app ->
+        val icon = readCachedAppIcon(context, app.packageName) ?: runCatching {
+            val bitmap = pm.getApplicationIcon(app.packageName)
+                .toBitmap(width = APP_ICON_CACHE_PX, height = APP_ICON_CACHE_PX)
+            writeCachedAppIcon(context, app.packageName, bitmap)
+            bitmap.asImageBitmap()
+        }.getOrNull()
+        if (icon != null) icons[app.packageName] = icon
+    }
+    return icons
+}
+
+private fun scanInstalledApps(
+    context: Context,
+    previousIcons: Map<String, ImageBitmap>
+): Pair<List<InstalledAppInfo>, Map<String, ImageBitmap>> {
+    val pm = context.packageManager
+    val rawApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+    } else {
+        @Suppress("DEPRECATION")
+        pm.getInstalledApplications(0)
+    }
+    val icons = HashMap<String, ImageBitmap>(rawApps.size)
+    val apps = ArrayList<InstalledAppInfo>(rawApps.size)
+    val seenPackages = HashSet<String>(rawApps.size)
+    rawApps.forEach { info ->
+        val pkg = info.packageName
+        if (pkg == context.packageName) return@forEach
+        val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        val appName = runCatching { pm.getApplicationLabel(info).toString() }.getOrDefault(pkg)
+        val icon = runCatching {
+            val bitmap = pm.getApplicationIcon(info)
+                .toBitmap(width = APP_ICON_CACHE_PX, height = APP_ICON_CACHE_PX)
+            writeCachedAppIcon(context, pkg, bitmap)
+            bitmap.asImageBitmap()
+        }.getOrNull() ?: previousIcons[pkg] ?: readCachedAppIcon(context, pkg)
+        if (icon != null) icons[pkg] = icon
+        seenPackages.add(pkg)
+        apps.add(InstalledAppInfo(pkg, appName, isSys))
+    }
+    runCatching {
+        appIconCacheDir(context).listFiles()?.forEach { file ->
+            if (file.isFile && file.name.endsWith(".png") &&
+                file.name.removeSuffix(".png") !in seenPackages
+            ) {
+                file.delete()
+            }
+        }
+    }
+    return apps to icons
 }
 
 @Composable

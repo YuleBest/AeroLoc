@@ -57,6 +57,7 @@ private class TencentMapHolder {
     var suppressTapUntil: Long = 0L
     var gestureListener: TencentMapGestureListener? = null
     var lastFrameRate: Float? = null
+    var lastGesturesEnabled: Boolean? = null
 }
 
 private fun centerProportion(mapHeightPx: Int, bottomInsetPx: Int): Float {
@@ -82,6 +83,8 @@ fun TencentMapView(
     mapKey: String,
     bottomInset: Dp,
     frameRateLimitEnabled: Boolean = false,
+    interactionEnabled: Boolean = true,
+    onMapLongPressWgs84: ((Double, Double) -> Unit)? = null,
     onMapTapWgs84: (Double, Double) -> Unit,
     modifier: Modifier = Modifier,
     zoomController: MapZoomController? = null
@@ -110,11 +113,13 @@ fun TencentMapView(
     val logoBottomGapPx = with(density) { 8.dp.roundToPx() }
     val logoLeftMarginPx = with(density) { 12.dp.roundToPx() }
     val latestOnMapTap by rememberUpdatedState(onMapTapWgs84)
+    val latestOnMapLongPress by rememberUpdatedState(onMapLongPressWgs84)
     val latestBottomInsetPx by rememberUpdatedState(bottomInsetPx)
     val latestLatWgs by rememberUpdatedState(latitudeWgs84)
     val latestLngWgs by rememberUpdatedState(longitudeWgs84)
     val latestIsDark by rememberUpdatedState(isDark)
     val latestFrameRateLimitEnabled by rememberUpdatedState(frameRateLimitEnabled)
+    val latestInteractionEnabled by rememberUpdatedState(interactionEnabled)
 
     val holder = remember { TencentMapHolder() }
     var authError by remember { mutableStateOf<String?>(null) }
@@ -122,8 +127,8 @@ fun TencentMapView(
 
     // TextureMapView renders into the normal Compose view hierarchy (unlike GLSurfaceView/MapView),
     // avoiding black/blank surfaces when embedded under Compose overlays.
-    val mapView = remember(mapKey) {
-        val options = TencentMapOptions()
+    val mapOptions = remember(mapKey) {
+        TencentMapOptions()
             .setMapKey(mapKey)
             .setForceHttps(true)
             .setMapFrameRate(
@@ -144,7 +149,9 @@ fun TencentMapView(
                     mainHandler.post { authError = null }
                 }
             })
-        TextureMapView(context, options).apply {
+    }
+    val mapView = remember(mapKey) {
+        TextureMapView(context, mapOptions).apply {
             setBackgroundColor(
                 if (isDark) AndroidColor.parseColor("#161618")
                 else AndroidColor.parseColor("#F8F9FB")
@@ -204,6 +211,30 @@ fun TencentMapView(
         onDispose { }
     }
 
+    // Re-apply frame rate and gesture lock directly on setting changes, even if AndroidView
+    // skips an update pass, so the SDK renderer never stays stuck at its default 60 FPS.
+    DisposableEffect(mapView, frameRateLimitEnabled) {
+        val target = if (frameRateLimitEnabled) {
+            MAP_FRAME_RATE_LIMITED_FPS
+        } else {
+            MAP_FRAME_RATE_UNLIMITED_FPS
+        }
+        runCatching { mapOptions.setMapFrameRate(target) }
+        holder.map?.let { map ->
+            holder.lastFrameRate = target
+            runCatching { map.setMapFrameRate(target) }
+        }
+        onDispose { }
+    }
+
+    DisposableEffect(mapView, interactionEnabled) {
+        holder.map?.let { map ->
+            holder.lastGesturesEnabled = interactionEnabled
+            runCatching { map.uiSettings.setAllGesturesEnabled(interactionEnabled) }
+        }
+        onDispose { }
+    }
+
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -217,7 +248,9 @@ fun TencentMapView(
                     MAP_FRAME_RATE_UNLIMITED_FPS
                 }
                 holder.lastFrameRate = targetFrameRate
+                mapOptions.setMapFrameRate(targetFrameRate)
                 map.setMapFrameRate(targetFrameRate)
+                holder.lastGesturesEnabled = latestInteractionEnabled
 
                 map.uiSettings.apply {
                     setZoomControlsEnabled(false)
@@ -226,6 +259,7 @@ fun TencentMapView(
                     setScaleViewEnabled(false)
                     setRotateGesturesEnabled(false)
                     setTiltGesturesEnabled(false)
+                    setAllGesturesEnabled(latestInteractionEnabled)
                 }
                 map.updateLogoAboveInset(bottomInsetPx + logoBottomGapPx, logoLeftMarginPx)
                 map.setMapType(
@@ -246,6 +280,16 @@ fun TencentMapView(
                     0.5f,
                     centerProportion(mapView.height, latestBottomInsetPx)
                 )
+                map.addOnMapLoadedCallback {
+                    val target = if (latestFrameRateLimitEnabled) {
+                        MAP_FRAME_RATE_LIMITED_FPS
+                    } else {
+                        MAP_FRAME_RATE_UNLIMITED_FPS
+                    }
+                    holder.lastFrameRate = target
+                    mapOptions.setMapFrameRate(target)
+                    runCatching { map.setMapFrameRate(target) }
+                }
 
                 // Tencent SDK reports the first tap immediately even when it becomes a double tap.
                 // Delay single-tap confirmation and cancel it on a second tap / double tap.
@@ -270,6 +314,9 @@ fun TencentMapView(
                 map.addTencentMapGestureListener(gestureListener)
 
                 map.setOnMapClickListener { latLng ->
+                    if (!latestInteractionEnabled) {
+                        return@setOnMapClickListener
+                    }
                     if (SystemClock.uptimeMillis() < holder.suppressTapUntil) {
                         return@setOnMapClickListener
                     }
@@ -278,12 +325,28 @@ fun TencentMapView(
                         holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
                         val runnable = Runnable {
                             holder.pendingTapRunnable = null
-                            if (SystemClock.uptimeMillis() >= holder.suppressTapUntil) {
+                            if (latestInteractionEnabled &&
+                                SystemClock.uptimeMillis() >= holder.suppressTapUntil
+                            ) {
                                 latestOnMapTap(wgs.lat, wgs.lng)
                             }
                         }
                         holder.pendingTapRunnable = runnable
                         mainHandler.postDelayed(runnable, MAP_SINGLE_TAP_DELAY_MS)
+                    }
+                }
+
+                map.setOnMapLongClickListener { latLng ->
+                    if (!latestInteractionEnabled) {
+                        return@setOnMapLongClickListener
+                    }
+                    holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
+                    holder.pendingTapRunnable = null
+                    holder.suppressTapUntil =
+                        SystemClock.uptimeMillis() + MAP_SINGLE_TAP_DELAY_MS
+                    val wgs = CoordTransform.gcj02ToWgs84(latLng.latitude, latLng.longitude)
+                    if (CoordValidator.isValidLat(wgs.lat) && CoordValidator.isValidLng(wgs.lng)) {
+                        latestOnMapLongPress?.invoke(wgs.lat, wgs.lng)
                     }
                 }
 
@@ -322,7 +385,12 @@ fun TencentMapView(
                 }
                 if (holder.lastFrameRate != targetFrameRate) {
                     holder.lastFrameRate = targetFrameRate
+                    mapOptions.setMapFrameRate(targetFrameRate)
                     runCatching { map.setMapFrameRate(targetFrameRate) }
+                }
+                if (holder.lastGesturesEnabled != latestInteractionEnabled) {
+                    holder.lastGesturesEnabled = latestInteractionEnabled
+                    runCatching { map.uiSettings.setAllGesturesEnabled(latestInteractionEnabled) }
                 }
                 val wgsLat = latestLatWgs
                 val wgsLng = latestLngWgs
