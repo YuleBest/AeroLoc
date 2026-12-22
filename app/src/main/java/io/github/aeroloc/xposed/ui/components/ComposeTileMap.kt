@@ -627,6 +627,7 @@ fun TileMapView(
                 val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
                     val downTimeMs = SystemClock.uptimeMillis()
                     val previousTapAge = downTimeMs - gestureState.lastTapUpMs
                     val isDoubleTapCandidate = previousTapAge in 0L..MAP_SINGLE_TAP_DELAY_MS &&
@@ -673,6 +674,7 @@ fun TileMapView(
                                 velocitySamples.add(nowMs to up.position)
                                 while (velocitySamples.size > 16) velocitySamples.removeFirst()
                             }
+                            event.changes.forEach { it.consume() }
                             break
                         }
                         if (longPressTriggered) {
@@ -741,6 +743,7 @@ fun TileMapView(
                             pendingZoomFactor = 1f
                             pendingPinchPan = Offset.Zero
                         }
+                        event.changes.forEach { it.consume() }
                     }
                     gestureState.cancelPendingLongPress()
 
