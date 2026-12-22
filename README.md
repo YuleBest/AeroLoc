@@ -37,6 +37,10 @@ AeroLoc 仅在系统框架与电话服务中处理定位请求，不向第三方
 - 应用列表仅用于选择目标应用；位置权限仅用于单次真实定位；悬浮窗、通知权限仅用于悬浮摇杆；网络权限仅用于地图与搜索，均不上传隐私数据。
 - 项目以 GNU GPL v3.0 发布，第三方组件说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。仅供学习研究与合规测试使用。
 
+## 免责声明
+
+本项目仅供学习研究 Android 系统定位架构、LSPosed/libxposed API 102 开发与地理信息应用测试使用，请遵守当地法律法规及服务条款，切勿用于任何违规用途。
+
 ## 致谢
 
 - 上游项目：[Tomorisuki2333/AeroLoc](https://github.com/Tomorisuki2333/AeroLoc) 
