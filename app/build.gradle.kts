@@ -41,8 +41,8 @@ android {
         applicationId = "io.github.tomorisuki2333.fakelocation"
         minSdk = 31
         targetSdk = 37
-        versionCode = 10901
-        versionName = "1.0.9"
+        versionCode = 11001
+        versionName = "1.0.10"
         ndk {
             abiFilters.add("arm64-v8a")
         }
