@@ -799,6 +799,101 @@ object AeroLocRepository {
         }
     }
 
+    fun exportConfigBackup(scopes: BackupScopeSelection): String {
+        return ConfigBackupCodec.encode(
+            backup = ConfigBackup(
+                favorites = FavoriteBackup(
+                    locations = _favorites.value.toList(),
+                    apps = _favoriteApps.value.toSet(),
+                    waypoints = _waypoints.value.toList()
+                ),
+                apiKeys = ApiKeyBackup(
+                    amapKey = _amapApiKey.value,
+                    tencentSearchKey = _tencentApiKey.value,
+                    tencentMapSdkKey = _tencentMapSdkKey.value
+                ),
+                settings = SettingsBackup(
+                    coordSystem = _coordSystem.value,
+                    tileProvider = _tileProvider.value,
+                    defaultSearchProvider = _defaultSearchProvider.value,
+                    locateOnStartEnabled = _locateOnStartEnabled.value,
+                    routeSpeedMps = _routeSpeedMps.value,
+                    loopMode = _loopMode.value,
+                    joystickOpacity = _joystickOpacity.value,
+                    joystickSizeDp = _joystickSizeDp.value,
+                    darkModeOverride = _darkModeOverride.value,
+                    monetEnabled = _monetEnabled.value,
+                    themePaletteStyle = _themePaletteStyle.value.name,
+                    themeColorSpec = _themeColorSpec.value.name,
+                    monospaceFontEnabled = _monospaceFontEnabled.value,
+                    mapFrameRateLimitEnabled = _mapFrameRateLimitEnabled.value,
+                    backgroundBlurEnabled = _backgroundBlurEnabled.value,
+                    engine = _config.value
+                )
+            ),
+            scopes = scopes
+        )
+    }
+
+    /**
+     * Applies only the scopes selected by [scopes] and present in [backup].
+     * Engine settings go through [updateConfig] so revision increments and syncs to RemotePreferences.
+     */
+    fun importConfigBackup(backup: ConfigBackup, scopes: BackupScopeSelection) {
+        if (scopes.favorites) {
+            backup.favorites?.let { fav ->
+                _favorites.value = fav.locations.toList()
+                persistFavorites(fav.locations)
+                _favoriteApps.value = fav.apps.toSet()
+                persistFavoriteApps(fav.apps)
+                val beforeWaypoints = _waypoints.value
+                if (beforeWaypoints != fav.waypoints) {
+                    pushWaypointUndo(beforeWaypoints)
+                    _waypoints.value = fav.waypoints.toList()
+                    persistWaypoints(fav.waypoints)
+                }
+            }
+        }
+
+        if (scopes.apiKeys) {
+            backup.apiKeys?.let { keys ->
+                keys.amapKey?.let { setAmapApiKey(it) }
+                keys.tencentSearchKey?.let { setTencentApiKey(it) }
+                keys.tencentMapSdkKey?.let { setTencentMapSdkKey(it) }
+            }
+        }
+
+        if (scopes.settings) {
+            backup.settings?.let { s ->
+                setCoordSystem(s.coordSystem)
+                setTileProvider(s.tileProvider)
+                setDefaultSearchProvider(s.defaultSearchProvider)
+                setLocateOnStartEnabled(s.locateOnStartEnabled)
+                setRouteSpeedMps(s.routeSpeedMps)
+                setLoopMode(s.loopMode)
+                setJoystickOpacity(s.joystickOpacity)
+                setJoystickSizeDp(s.joystickSizeDp)
+                setDarkModeOverride(s.darkModeOverride)
+                setMonetEnabled(s.monetEnabled)
+                runCatching { ThemePaletteStyle.valueOf(s.themePaletteStyle) }.getOrNull()
+                    ?.let { setThemePaletteStyle(it) }
+                runCatching { ThemeColorSpec.valueOf(s.themeColorSpec) }.getOrNull()
+                    ?.let { setThemeColorSpec(it) }
+                setMonospaceFontEnabled(s.monospaceFontEnabled)
+                setMapFrameRateLimitEnabled(s.mapFrameRateLimitEnabled)
+                setBackgroundBlurEnabled(s.backgroundBlurEnabled)
+                s.engine?.let { imported ->
+                    updateConfig {
+                        imported.copy(
+                            targetPackages = imported.targetPackages.toSet(),
+                            appOverrides = imported.appOverrides.mapValues { (_, ov) -> ov.copy() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun nextFavoritePointName(): String {
         val regex = Regex("^收藏点 (\\d+)$")
         val maxIndex = _favorites.value

@@ -43,6 +43,7 @@ import io.github.aeroloc.xposed.ui.screens.RouteScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsAboutScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsApiKeyScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsAppearanceScreen
+import io.github.aeroloc.xposed.ui.screens.SettingsBackupScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsEngineScreen
 import io.github.aeroloc.xposed.ui.screens.SettingsScreen
 import io.github.aeroloc.xposed.ui.theme.AeroLocTheme
@@ -402,6 +403,13 @@ fun AeroLocApp() {
                     SettingsApiKeyScreen(
                         outerPadding = PaddingValues(0.dp),
                         onBack = navigateBack
+                    )
+                }
+                entry<AppRoute.SettingsBackup> {
+                    SettingsBackupScreen(
+                        outerPadding = PaddingValues(0.dp),
+                        onBack = navigateBack,
+                        onShowMessage = showMessage
                     )
                 }
                 entry<AppRoute.SettingsAbout> {

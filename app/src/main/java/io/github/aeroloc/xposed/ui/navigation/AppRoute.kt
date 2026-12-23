@@ -18,5 +18,8 @@ sealed interface AppRoute : NavKey {
     data object SettingsApiKey : AppRoute
 
     @Serializable
+    data object SettingsBackup : AppRoute
+
+    @Serializable
     data object SettingsAbout : AppRoute
 }
