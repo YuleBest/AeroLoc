@@ -52,7 +52,7 @@ class JoystickOverlayService : Service() {
     companion object {
         private const val CHANNEL_ID = "aeroloc_joystick_channel"
         private const val NOTIFICATION_ID = 10201
-        private const val ACTION_STOP = "io.github.tomorisuki2333.fakelocation.action.STOP_JOYSTICK"
+        private const val ACTION_STOP = "com.yule.aeroloc.action.STOP_JOYSTICK"
         private const val DEADZONE = 0.08f
 
         @Volatile

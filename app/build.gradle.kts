@@ -38,7 +38,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.tomorisuki2333.fakelocation"
+        applicationId = "com.yule.aeroloc"
         minSdk = 31
         targetSdk = 37
         versionCode = 11001
