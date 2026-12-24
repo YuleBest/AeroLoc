@@ -29,6 +29,8 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank() &&
     file(releaseStorePath).isFile
 
+val targetAbi = providers.gradleProperty("abi").orNull?.trim()?.takeIf { it.isNotEmpty() }
+
 android {
     namespace = "io.github.aeroloc.xposed"
     compileSdk {
@@ -44,7 +46,7 @@ android {
         versionCode = 11101
         versionName = "1.1.0"
         ndk {
-            abiFilters.add("arm64-v8a")
+            abiFilters.add(targetAbi ?: "arm64-v8a")
         }
     }
 
