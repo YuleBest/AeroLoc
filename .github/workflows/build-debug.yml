@@ -69,7 +69,7 @@ jobs:
             echo "skip_tests=true, 跳过单元测试"
             ./gradlew :app:assembleDebug -Pabi="${{ matrix.abi }}"
           else
-            ./gradlew :app:testDebugUnitTest :app:assembleDebug -Pabi="${{ matrix.abi }}" --warning-mode all
+            ./gradlew :app:testDebugUnitTest :app:assembleDebug -Pabi="${{ matrix.abi }}"
           fi
 
       - name: Rename and verify per-ABI APK
