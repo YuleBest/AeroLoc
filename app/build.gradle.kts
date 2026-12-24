@@ -41,8 +41,8 @@ android {
         applicationId = "com.yule.aeroloc"
         minSdk = 31
         targetSdk = 37
-        versionCode = 11001
-        versionName = "1.0.10"
+        versionCode = 11101
+        versionName = "1.1.0"
         ndk {
             abiFilters.add("arm64-v8a")
         }
