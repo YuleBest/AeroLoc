@@ -15,9 +15,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.ui.components.AeroLocBottomBar
 import io.github.aeroloc.xposed.ui.components.AeroLocTab
@@ -91,7 +91,7 @@ private fun TabPageScaffold(
     scrollBehavior: ScrollBehavior,
     outerPadding: PaddingValues,
     actions: @Composable RowScope.() -> Unit = {},
-    content: @Composable (PaddingValues) -> Unit
+    content: @Composable (PaddingValues) -> Unit,
 ) {
     val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
     Scaffold(
@@ -103,9 +103,9 @@ private fun TabPageScaffold(
                 backdrop = backdrop.takeIf { backgroundBlurEnabled },
                 scrollBehavior = scrollBehavior,
                 progressiveBlur = backgroundBlurEnabled,
-                actions = actions
+                actions = actions,
             )
-        }
+        },
     ) { innerPadding ->
         val pagePadding = remember(innerPadding, outerPadding) {
             object : PaddingValues {
@@ -117,13 +117,13 @@ private fun TabPageScaffold(
                 override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
                     maxOf(
                         innerPadding.calculateLeftPadding(layoutDirection),
-                        outerPadding.calculateLeftPadding(layoutDirection)
+                        outerPadding.calculateLeftPadding(layoutDirection),
                     )
 
                 override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
                     maxOf(
                         innerPadding.calculateRightPadding(layoutDirection),
-                        outerPadding.calculateRightPadding(layoutDirection)
+                        outerPadding.calculateRightPadding(layoutDirection),
                     )
             }
         }
@@ -135,12 +135,12 @@ private fun TabPageScaffold(
 fun AeroLocApp() {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    val darkModeOverride by AeroLocRepository.darkModeOverride.collectAsState()
-    val monetEnabled by AeroLocRepository.monetEnabled.collectAsState()
-    val themePaletteStyle by AeroLocRepository.themePaletteStyle.collectAsState()
-    val themeColorSpec by AeroLocRepository.themeColorSpec.collectAsState()
-    val monospaceFontEnabled by AeroLocRepository.monospaceFontEnabled.collectAsState()
-    val backgroundBlurEnabled by AeroLocRepository.backgroundBlurEnabled.collectAsState()
+    val darkModeOverride by AeroLocRepository.darkModeOverride.collectAsStateWithLifecycle()
+    val monetEnabled by AeroLocRepository.monetEnabled.collectAsStateWithLifecycle()
+    val themePaletteStyle by AeroLocRepository.themePaletteStyle.collectAsStateWithLifecycle()
+    val themeColorSpec by AeroLocRepository.themeColorSpec.collectAsStateWithLifecycle()
+    val monospaceFontEnabled by AeroLocRepository.monospaceFontEnabled.collectAsStateWithLifecycle()
+    val backgroundBlurEnabled by AeroLocRepository.backgroundBlurEnabled.collectAsStateWithLifecycle()
     val appsToolbarActions = remember { AppsToolbarActions() }
     val appsMoreAnchor = rememberGlassPopupAnchor()
     var appsMoreMenuExpanded by remember { mutableStateOf(false) }
@@ -148,15 +148,14 @@ fun AeroLocApp() {
     LaunchedEffect(selectedTab) {
         if (selectedTab != AeroLocTab.APPS) appsMoreMenuExpanded = false
     }
-    // Keep every visited tab composed so scroll positions, maps, search state and
-    // the installed-app list are preserved across tab switches (no reload on return).
+    // 已访问 Tab 保持组合存活，切回时保留滚动位置、地图与应用列表缓存状态
     val visitedTabs = remember { mutableStateListOf(AeroLocTab.LOCATION) }
     LaunchedEffect(selectedTab) {
         if (selectedTab !in visitedTabs) visitedTabs.add(selectedTab)
     }
     val pagerState = rememberPagerState(
         initialPage = selectedTab.ordinal,
-        pageCount = { AeroLocTab.entries.size }
+        pageCount = { AeroLocTab.entries.size },
     )
     val coroutineScope = rememberCoroutineScope()
     var pagerJob by remember { mutableStateOf<Job?>(null) }
@@ -177,7 +176,7 @@ fun AeroLocApp() {
         }
     }
 
-    // Always guard Toast execution onto the Main Looper
+    // Toast 必须兜底切到主线程 Looper 执行
     val showMessage: (String) -> Unit = remember(context) {
         { msg ->
             if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -196,7 +195,7 @@ fun AeroLocApp() {
             monetEnabled = monetEnabled,
             paletteStyle = themePaletteStyle,
             colorSpec = themeColorSpec,
-            monospaceFont = monospaceFontEnabled
+            monospaceFont = monospaceFontEnabled,
         ) {
             val pageBackground = MiuixTheme.colorScheme.surface
             val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
@@ -207,7 +206,7 @@ fun AeroLocApp() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBackground)
-                .imePadding()
+                .imePadding(),
         ) {
             NavDisplay(
                 backStack = rootBackStack,
@@ -216,8 +215,8 @@ fun AeroLocApp() {
                 transition = NavTransitions.MiuixDefault,
                 effects = NavDisplayEffects(
                     cornerClipRadius = rememberNavSystemCornerRadius(),
-                    blockInputDuringTransition = true
-                )
+                    blockInputDuringTransition = true,
+                ),
             ) {
                 entry<AppRoute.Main> {
                     val mainActive = rootBackStack.lastOrNull() == AppRoute.Main
@@ -232,11 +231,10 @@ fun AeroLocApp() {
                                             selectTab(tab)
                                         }
                                     },
-                                    backdrop = if (backgroundBlurEnabled) backdrop else null
+                                    backdrop = if (backgroundBlurEnabled) backdrop else null,
                                 )
                                 if (!mainActive) {
-                                    // The bottom navigation sits below secondary pages and must not
-                                    // receive touches while a secondary page is on top.
+                                    // 底部导航位于二级页下层：二级页覆盖时必须拦截触摸，防止穿透点击
                                     Box(
                                         modifier = Modifier
                                             .matchParentSize()
@@ -248,17 +246,17 @@ fun AeroLocApp() {
                                                             .forEach { it.consume() }
                                                     }
                                                 }
-                                            }
+                                            },
                                     )
                                 }
                             }
-                        }
+                        },
                     ) { outerPadding ->
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize(),
                             beyondViewportPageCount = 3,
-                            userScrollEnabled = false
+                            userScrollEnabled = false,
                         ) { page ->
                             val tab = AeroLocTab.entries[page]
                             if (tab !in visitedTabs) {
@@ -274,8 +272,8 @@ fun AeroLocApp() {
                                                 Modifier.layerBackdrop(backdrop)
                                             } else {
                                                 Modifier
-                                            }
-                                        )
+                                            },
+                                        ),
                                 ) {
                                     if (tab == AeroLocTab.LOCATION) {
                                         AtmosphericBackground(
@@ -286,13 +284,13 @@ fun AeroLocApp() {
                                                         Modifier.layerBackdrop(pageBackdrop)
                                                     } else {
                                                         Modifier
-                                                    }
-                                                )
+                                                    },
+                                                ),
                                         ) {
                                             LocationScreen(
                                                 contentPadding = outerPadding,
                                                 backdrop = pageBackdrop,
-                                                onShowMessage = showMessage
+                                                onShowMessage = showMessage,
                                             )
                                         }
                                     } else if (tab == AeroLocTab.SETTINGS) {
@@ -300,7 +298,7 @@ fun AeroLocApp() {
                                             outerPadding = outerPadding,
                                             onNavigate = { route ->
                                                 if (route !in rootBackStack) rootBackStack.add(route)
-                                            }
+                                            },
                                         )
                                     } else {
                                         val scrollBehavior = when (tab) {
@@ -321,19 +319,19 @@ fun AeroLocApp() {
                                                         modifier = Modifier.glassPopupAnchor(
                                                             anchor = appsMoreAnchor,
                                                             cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                                                            floating = true
-                                                        )
+                                                            floating = true,
+                                                        ),
                                                     ) {
                                                         Icon(
                                                             imageVector = MiuixIcons.Symbol.More.toImageVector(),
                                                             contentDescription = "更多操作",
                                                             modifier = Modifier
                                                                 .size(28.dp)
-                                                                .glassPopupAnchorContent(appsMoreAnchor)
+                                                                .glassPopupAnchorContent(appsMoreAnchor),
                                                         )
                                                     }
                                                 }
-                                            }
+                                            },
                                         ) { pagePadding ->
                                             AtmosphericBackground(
                                                 modifier = Modifier
@@ -343,22 +341,22 @@ fun AeroLocApp() {
                                                             Modifier.layerBackdrop(pageBackdrop)
                                                         } else {
                                                             Modifier
-                                                        }
-                                                    )
+                                                        },
+                                                    ),
                                             ) {
                                                 when (tab) {
                                                     AeroLocTab.ROUTE -> RouteScreen(
                                                         contentPadding = pagePadding,
                                                         backdrop = pageBackdrop,
                                                         scrollBehavior = routeScrollBehavior,
-                                                        onShowMessage = showMessage
+                                                        onShowMessage = showMessage,
                                                     )
                                                     AeroLocTab.APPS -> AppsScreen(
                                                         contentPadding = pagePadding,
                                                         backdrop = pageBackdrop,
                                                         scrollBehavior = appsScrollBehavior,
                                                         onShowMessage = showMessage,
-                                                        toolbarActions = appsToolbarActions
+                                                        toolbarActions = appsToolbarActions,
                                                     )
                                                     else -> Unit
                                                 }
@@ -366,7 +364,7 @@ fun AeroLocApp() {
                                         }
                                     }
                                     if (!active) {
-                                        // Inactive tabs stay alive in the pager, but must not receive touches.
+                                        // Pager 中非当前 Tab 保持组合存活，但屏蔽其触摸事件
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
@@ -378,7 +376,7 @@ fun AeroLocApp() {
                                                                 .forEach { it.consume() }
                                                         }
                                                     }
-                                                }
+                                                },
                                         )
                                     }
                                 }
@@ -390,32 +388,32 @@ fun AeroLocApp() {
                     SettingsEngineScreen(
                         outerPadding = PaddingValues(0.dp),
                         onBack = navigateBack,
-                        onShowMessage = showMessage
+                        onShowMessage = showMessage,
                     )
                 }
                 entry<AppRoute.SettingsAppearance> {
                     SettingsAppearanceScreen(
                         outerPadding = PaddingValues(0.dp),
-                        onBack = navigateBack
+                        onBack = navigateBack,
                     )
                 }
                 entry<AppRoute.SettingsApiKey> {
                     SettingsApiKeyScreen(
                         outerPadding = PaddingValues(0.dp),
-                        onBack = navigateBack
+                        onBack = navigateBack,
                     )
                 }
                 entry<AppRoute.SettingsBackup> {
                     SettingsBackupScreen(
                         outerPadding = PaddingValues(0.dp),
                         onBack = navigateBack,
-                        onShowMessage = showMessage
+                        onShowMessage = showMessage,
                     )
                 }
                 entry<AppRoute.SettingsAbout> {
                     SettingsAboutScreen(
                         outerPadding = PaddingValues(0.dp),
-                        onBack = navigateBack
+                        onBack = navigateBack,
                     )
                 }
             }
@@ -428,7 +426,7 @@ fun AeroLocApp() {
                         Icon(
                             imageVector = MiuixIcons.Symbol.More.toImageVector(),
                             contentDescription = null,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(28.dp),
                         )
                     },
                     entries = listOf(
@@ -436,20 +434,20 @@ fun AeroLocApp() {
                             items = listOf(
                                 DropdownItem(
                                     text = "全部开启",
-                                    onClick = { appsToolbarActions.enableAll?.invoke() }
+                                    onClick = { appsToolbarActions.enableAll?.invoke() },
                                 ),
                                 DropdownItem(
                                     text = "全部关闭",
-                                    onClick = { appsToolbarActions.disableAll?.invoke() }
+                                    onClick = { appsToolbarActions.disableAll?.invoke() },
                                 ),
                                 DropdownItem(
                                     text = "反选",
-                                    onClick = { appsToolbarActions.invertSelection?.invoke() }
-                                )
-                            )
-                        )
+                                    onClick = { appsToolbarActions.invertSelection?.invoke() },
+                                ),
+                            ),
+                        ),
                     ),
-                    backdrop = backdrop.takeIf { backgroundBlurEnabled }
+                    backdrop = backdrop.takeIf { backgroundBlurEnabled },
                 )
             }
         }

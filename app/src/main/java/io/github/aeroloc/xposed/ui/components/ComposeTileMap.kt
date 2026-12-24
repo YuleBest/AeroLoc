@@ -116,7 +116,7 @@ class MapZoomController {
     internal fun attachNative(
         onZoomIn: (() -> Unit)?,
         onZoomOut: (() -> Unit)?,
-        onAnimateToWgs84: ((Double, Double) -> Unit)? = null
+        onAnimateToWgs84: ((Double, Double) -> Unit)? = null,
     ) {
         nativeZoomIn = onZoomIn
         nativeZoomOut = onZoomOut
@@ -126,7 +126,7 @@ class MapZoomController {
     internal fun attachCanvas(
         onZoomIn: (() -> Unit)?,
         onZoomOut: (() -> Unit)?,
-        onAnimateToWgs84: ((Double, Double) -> Unit)? = null
+        onAnimateToWgs84: ((Double, Double) -> Unit)? = null,
     ) {
         canvasZoomIn = onZoomIn
         canvasZoomOut = onZoomOut
@@ -294,7 +294,7 @@ fun TileMapView(
     zoomController: MapZoomController? = null,
     overlayTopPadding: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
     val safeLat = CoordValidator.sanitizeLat(latitudeWgs84)
@@ -320,7 +320,7 @@ fun TileMapView(
     suspend fun animateMapProgress(
         durationMs: Long,
         easing: (Float) -> Float,
-        onUpdate: (Float) -> Unit
+        onUpdate: (Float) -> Unit,
     ) {
         val durationNanos = (durationMs.coerceAtLeast(1L) * 1_000_000.0)
         val startNanos = withFrameNanos { it }
@@ -341,7 +341,7 @@ fun TileMapView(
     fun clampZoomFor(provider: TileProvider, value: Double): Double =
         value.coerceIn(
             MapProjection.minZoom(provider).toDouble(),
-            MapProjection.maxZoom(provider).toDouble()
+            MapProjection.maxZoom(provider).toDouble(),
         )
 
     fun centerOnTarget(targetLat: Double, targetLng: Double) {
@@ -353,7 +353,7 @@ fun TileMapView(
             targetWorld.x,
             targetWorld.y + latestBottomInsetCss / 2.0,
             z,
-            provider
+            provider,
         )
         if (CoordValidator.isValidLat(focusCenter.lat) && CoordValidator.isValidLng(focusCenter.lng)) {
             centerLat = focusCenter.lat
@@ -369,7 +369,7 @@ fun TileMapView(
         val targetWorld = MapProjection.wgs84ToWorldCss(targetLat, targetLng, z, provider)
         val targetCenter = WorldPoint(
             targetWorld.x,
-            targetWorld.y + latestBottomInsetCss / 2.0
+            targetWorld.y + latestBottomInsetCss / 2.0,
         )
         val startCenter = MapProjection.wgs84ToWorldCss(centerLat, centerLng, z, provider)
         gestureState.cancelAnimations()
@@ -380,7 +380,7 @@ fun TileMapView(
         gestureState.animationJob = scope.launch {
             animateMapProgress(
                 durationMs = MAP_PAN_ANIMATION_MS,
-                easing = { t -> FastOutSlowInEasing.transform(t) }
+                easing = { t -> FastOutSlowInEasing.transform(t) },
             ) { progress ->
                 val cx = startCenter.x + (targetCenter.x - startCenter.x) * progress
                 val cy = startCenter.y + (targetCenter.y - startCenter.y) * progress
@@ -417,7 +417,7 @@ fun TileMapView(
         gestureState.animationJob = scope.launch {
             animateMapProgress(
                 durationMs = MAP_ZOOM_ANIMATION_MS,
-                easing = { t -> FastOutSlowInEasing.transform(t) }
+                easing = { t -> FastOutSlowInEasing.transform(t) },
             ) { progress ->
                 val z = oldZ + (newZ - oldZ) * progress
                 zoom = z
@@ -426,13 +426,13 @@ fun TileMapView(
                         anchorLatLng.lat,
                         anchorLatLng.lng,
                         z,
-                        provider
+                        provider,
                     )
                     val next = MapProjection.worldCssToWgs84(
                         anchorWorld.x - offsetCssX,
                         anchorWorld.y - offsetCssY,
                         z,
-                        provider
+                        provider,
                     )
                     if (CoordValidator.isValidLat(next.lat) && CoordValidator.isValidLng(next.lng)) {
                         centerLat = next.lat
@@ -468,7 +468,7 @@ fun TileMapView(
                     currentCenter.x - velocity.x * dtMs / density,
                     currentCenter.y - velocity.y * dtMs / density,
                     z,
-                    provider
+                    provider,
                 )
                 if (CoordValidator.isValidLat(next.lat) && CoordValidator.isValidLng(next.lng)) {
                     centerLat = next.lat
@@ -488,7 +488,7 @@ fun TileMapView(
             centerWorld.x - dragVec.x / density,
             centerWorld.y - dragVec.y / density,
             z,
-            provider
+            provider,
         )
         if (CoordValidator.isValidLat(next.lat) && CoordValidator.isValidLng(next.lng)) {
             centerLat = next.lat
@@ -537,14 +537,14 @@ fun TileMapView(
         return result
     }
 
-    // Keep zoom within provider bounds when switching tile providers.
+    // 切换图源时把缩放级别收敛到新图源支持的范围
     LaunchedEffect(tileProvider) {
         val minZ = MapProjection.minZoom(tileProvider).toDouble()
         val maxZ = MapProjection.maxZoom(tileProvider).toDouble()
         zoom = zoom.coerceIn(minZ, maxZ)
     }
 
-    // Auto-center on initial load, large coordinate jumps, or when the provider changes before first center.
+    // 首次加载、坐标大跨度跳变或换图源后尚未居中时，自动居中到目标点
     LaunchedEffect(safeLat, safeLng) {
         val previous = centeredTarget
         val shouldCenter = !hasInitializedCenter || previous == null ||
@@ -558,7 +558,7 @@ fun TileMapView(
         }
     }
 
-    // Keep the marker centered in the visible area above the bottom sheet while it moves.
+    // 底部抽屉高度变化时，保持标记中心落在抽屉上方可见区域中央
     LaunchedEffect(bottomInset.value) {
         if (hasInitializedCenter) {
             gestureState.cancelAnimations()
@@ -571,7 +571,7 @@ fun TileMapView(
         zoomController?.attachCanvas(
             onZoomIn = { if (latestInteractionEnabled) startZoomBy(1.0, null) },
             onZoomOut = { if (latestInteractionEnabled) startZoomBy(-1.0, null) },
-            onAnimateToWgs84 = { lat, lng -> startPanToWgs84(lat, lng) }
+            onAnimateToWgs84 = { lat, lng -> startPanToWgs84(lat, lng) },
         )
         onDispose {
             zoomController?.attachCanvas(null, null, null)
@@ -766,12 +766,12 @@ fun TileMapView(
                                     val clamped = Offset(
                                         velocity.x.coerceIn(
                                             -MAP_MAX_FLING_VELOCITY_PX_PER_MS,
-                                            MAP_MAX_FLING_VELOCITY_PX_PER_MS
+                                            MAP_MAX_FLING_VELOCITY_PX_PER_MS,
                                         ),
                                         velocity.y.coerceIn(
                                             -MAP_MAX_FLING_VELOCITY_PX_PER_MS,
-                                            MAP_MAX_FLING_VELOCITY_PX_PER_MS
-                                        )
+                                            MAP_MAX_FLING_VELOCITY_PX_PER_MS,
+                                        ),
                                     )
                                     startFling(clamped)
                                 }
@@ -801,7 +801,7 @@ fun TileMapView(
                         }
                     }
                 }
-            }
+            },
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             @Suppress("UNUSED_EXPRESSION")
@@ -823,7 +823,7 @@ fun TileMapView(
                 centerLat,
                 centerLng,
                 tileZ.toDouble(),
-                tileProvider
+                tileProvider,
             )
             val halfCssW = (halfW / density) / zoomScale
             val halfCssH = (halfH / density) / zoomScale
@@ -849,7 +849,7 @@ fun TileMapView(
                     val bottomI = ceil(topF + tileDrawPx.toFloat()).toInt()
                     val dstSize = IntSize(
                         (rightI - leftI).coerceAtLeast(1),
-                        (bottomI - topI).coerceAtLeast(1)
+                        (bottomI - topI).coerceAtLeast(1),
                     )
 
                     val tileBitmap = MapTileStore.getCached(tileProvider, tileZ, tx, ty)
@@ -858,7 +858,7 @@ fun TileMapView(
                             image = tileBitmap,
                             dstOffset = IntOffset(leftI, topI),
                             dstSize = dstSize,
-                            filterQuality = FilterQuality.Low
+                            filterQuality = FilterQuality.Low,
                         )
                     } else {
                         val step = tileDrawPx.toFloat() / 4f
@@ -869,13 +869,13 @@ fun TileMapView(
                                 color = gridLineColor,
                                 start = Offset(gx, topF),
                                 end = Offset(gx, topF + tileDrawPx.toFloat()),
-                                strokeWidth = gridStrokePx
+                                strokeWidth = gridStrokePx,
                             )
                             drawLine(
                                 color = gridLineColor,
                                 start = Offset(leftF, gy),
                                 end = Offset(leftF + tileDrawPx.toFloat(), gy),
-                                strokeWidth = gridStrokePx
+                                strokeWidth = gridStrokePx,
                             )
                         }
 
@@ -895,7 +895,7 @@ fun TileMapView(
                                     srcSize = IntSize(halfBmpW, halfBmpH),
                                     dstOffset = IntOffset(leftI, topI),
                                     dstSize = dstSize,
-                                    filterQuality = FilterQuality.Low
+                                    filterQuality = FilterQuality.Low,
                                 )
                             }
                         }
@@ -909,7 +909,7 @@ fun TileMapView(
                 centerLat,
                 centerLng,
                 clampedZoom,
-                tileProvider
+                tileProvider,
             )
             fun wgs84ToScreen(lat: Double, lng: Double): Offset {
                 val wp = MapProjection.wgs84ToWorldCss(lat, lng, clampedZoom, tileProvider)
@@ -933,7 +933,7 @@ fun TileMapView(
                     text: String,
                     center: Offset,
                     backgroundColor: Color,
-                    fontSizePx: Float
+                    fontSizePx: Float,
                 ) {
                     routeLabelTextPaint.textSize = fontSizePx
                     val textWidth = routeLabelTextPaint.measureText(text)
@@ -945,21 +945,21 @@ fun TileMapView(
                         center.x - textWidth / 2f - padH,
                         center.y - textHeight / 2f - padV,
                         center.x + textWidth / 2f + padH,
-                        center.y + textHeight / 2f + padV
+                        center.y + textHeight / 2f + padV,
                     )
                     routeBadgeBgPaint.color = backgroundColor.toArgb()
                     nativeCanvas.drawRoundRect(
                         rect,
                         rect.height() / 2f,
                         rect.height() / 2f,
-                        routeBadgeBgPaint
+                        routeBadgeBgPaint,
                     )
                     routeLabelTextPaint.color = Color.White.toArgb()
                     nativeCanvas.drawText(
                         text,
                         center.x,
                         center.y - (fm.ascent + fm.descent) / 2f,
-                        routeLabelTextPaint
+                        routeLabelTextPaint,
                     )
                 }
 
@@ -976,8 +976,8 @@ fun TileMapView(
                         style = Stroke(
                             width = 5.5.dp.toPx(),
                             cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
+                            join = StrokeJoin.Round,
+                        ),
                     )
                     drawPath(
                         path = path,
@@ -985,8 +985,8 @@ fun TileMapView(
                         style = Stroke(
                             width = 3.5.dp.toPx(),
                             cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
+                            join = StrokeJoin.Round,
+                        ),
                     )
 
                     val arrowSize = 8.5.dp.toPx()
@@ -1019,8 +1019,8 @@ fun TileMapView(
                                 style = Stroke(
                                     width = 6.dp.toPx(),
                                     cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round
-                                )
+                                    join = StrokeJoin.Round,
+                                ),
                             )
                             drawPath(
                                 path = arrowPath,
@@ -1028,8 +1028,8 @@ fun TileMapView(
                                 style = Stroke(
                                     width = 3.5.dp.toPx(),
                                     cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round
-                                )
+                                    join = StrokeJoin.Round,
+                                ),
                             )
                         }
                     }
@@ -1046,12 +1046,12 @@ fun TileMapView(
                     drawCircle(
                         color = Color.White,
                         radius = markerRadius + markerRing,
-                        center = pt
+                        center = pt,
                     )
                     drawCircle(
                         color = fillColor,
                         radius = markerRadius,
-                        center = pt
+                        center = pt,
                     )
                     val numberText = "${idx + 1}"
                     routeLabelTextPaint.textSize =
@@ -1062,7 +1062,7 @@ fun TileMapView(
                         numberText,
                         pt.x,
                         pt.y - (numberMetrics.ascent + numberMetrics.descent) / 2f,
-                        routeLabelTextPaint
+                        routeLabelTextPaint,
                     )
                     val badgeText = when {
                         points.size == 1 -> "起/终"
@@ -1078,13 +1078,13 @@ fun TileMapView(
                                 pt.y - markerRadius - 16.dp.toPx()
                             } else {
                                 pt.y + markerRadius + 16.dp.toPx()
-                            }
+                            },
                         )
                         drawPillBadge(
                             text = badgeText,
                             center = badgeCenter,
                             backgroundColor = fillColor.copy(alpha = 0.96f),
-                            fontSizePx = 9.sp.toPx()
+                            fontSizePx = 9.sp.toPx(),
                         )
                     }
                 }
@@ -1094,7 +1094,7 @@ fun TileMapView(
             drawCircle(
                 color = accentColor.copy(alpha = 0.22f),
                 radius = 14.dp.toPx(),
-                center = markerOffset
+                center = markerOffset,
             )
             drawCircle(color = Color.White, radius = 9.dp.toPx(), center = markerOffset)
             drawCircle(color = accentColor, radius = 6.5.dp.toPx(), center = markerOffset)
@@ -1107,28 +1107,28 @@ fun TileMapView(
                     .padding(
                         start = 12.dp,
                         end = 12.dp,
-                        bottom = bottomInset + 10.dp
+                        bottom = bottomInset + 10.dp,
                     ),
                 shape = CircleShape,
                 color = overlayScrim,
                 contentColor = overlayTextColor,
-                border = BorderStroke(0.75.dp, warnColor.copy(alpha = 0.55f))
+                border = BorderStroke(0.75.dp, warnColor.copy(alpha = 0.55f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(warnColor)
+                            .background(warnColor),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "瓦片加载受限 · 可在「图源」页切换或手动输入",
                         color = overlayTextColor,
-                        style = MiuixTheme.textStyles.footnote2
+                        style = MiuixTheme.textStyles.footnote2,
                     )
                 }
             }
@@ -1141,7 +1141,7 @@ fun TileMapView(
             shape = CircleShape,
             color = overlayScrim,
             contentColor = overlayTextColor,
-            border = BorderStroke(0.75.dp, mapBorderColor)
+            border = BorderStroke(0.75.dp, mapBorderColor),
         ) {
             Text(
                 text = if (routeMode) {
@@ -1151,7 +1151,7 @@ fun TileMapView(
                 },
                 color = overlayTextColor,
                 style = MiuixTheme.textStyles.footnote2,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
 
@@ -1161,15 +1161,15 @@ fun TileMapView(
                 .padding(end = 10.dp, bottom = 10.dp)
                 .clip(RoundedCornerShape(topStart = 6.dp))
                 .background(Color(0xA6111315))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
             Text(
                 text = MapProjection.attributionFor(tileProvider),
                 color = Color(0xE0F2F4F7),
                 style = MiuixTheme.textStyles.footnote2.copy(
                     fontSize = 10.sp,
-                    lineHeight = 12.sp
-                )
+                    lineHeight = 12.sp,
+                ),
             )
         }
     }

@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
                     latitude = fix.latitude,
                     longitude = fix.longitude,
                     altitude = fix.altitude ?: AeroLocRepository.config.value.altitude,
-                    forceLocalFlush = true
+                    forceLocalFlush = true,
                 )
                 Toast.makeText(this@MainActivity, "启动定位：已更新真实位置", Toast.LENGTH_SHORT).show()
             }
@@ -51,10 +51,10 @@ class MainActivity : ComponentActivity() {
     private fun hasLocationPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             this,
-            Manifest.permission.ACCESS_FINE_LOCATION
+            Manifest.permission.ACCESS_FINE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
             this,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_COARSE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
     }
 }

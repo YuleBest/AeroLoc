@@ -45,7 +45,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val MAP_SINGLE_TAP_DELAY_MS = 350L
 private const val MAP_DOUBLE_TAP_SUPPRESS_MS = 350L
 private const val MAP_FRAME_RATE_LIMITED_FPS = 60f
-// Removes the SDK's default 60fps software wait; the display/compositor vsync is the real limit.
+// 去除 SDK 默认 60fps 软件等待；实际帧率上限交给屏幕/合成器 vsync
 private const val MAP_FRAME_RATE_UNLIMITED_FPS = 1000f
 
 private class TencentMapHolder {
@@ -70,7 +70,7 @@ private fun TencentMap.updateLogoAboveInset(bottomMarginPx: Int, leftMarginPx: I
     runCatching {
         uiSettings.setLogoPosition(
             TencentMapOptions.LOGO_POSITION_BOTTOM_LEFT,
-            intArrayOf(bottomMarginPx, leftMarginPx)
+            intArrayOf(bottomMarginPx, leftMarginPx),
         )
     }
 }
@@ -87,20 +87,20 @@ fun TencentMapView(
     onMapLongPressWgs84: ((Double, Double) -> Unit)? = null,
     onMapTapWgs84: (Double, Double) -> Unit,
     modifier: Modifier = Modifier,
-    zoomController: MapZoomController? = null
+    zoomController: MapZoomController? = null,
 ) {
     if (mapKey.isBlank()) {
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surfaceContainer),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "请先在「引擎」页填写腾讯地图 SDK Key",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(24.dp)
+                modifier = Modifier.padding(24.dp),
             )
         }
         return
@@ -125,8 +125,8 @@ fun TencentMapView(
     var authError by remember { mutableStateOf<String?>(null) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
-    // TextureMapView renders into the normal Compose view hierarchy (unlike GLSurfaceView/MapView),
-    // avoiding black/blank surfaces when embedded under Compose overlays.
+    // TextureMapView 走普通 Compose 视图层级（区别于 GLSurfaceView/MapView），
+    // 避免嵌入 Compose 覆盖层时黑屏或白屏。
     val mapOptions = remember(mapKey) {
         TencentMapOptions()
             .setMapKey(mapKey)
@@ -136,7 +136,7 @@ fun TencentMapView(
                     MAP_FRAME_RATE_LIMITED_FPS
                 } else {
                     MAP_FRAME_RATE_UNLIMITED_FPS
-                }
+                },
             )
             .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
                 override fun onAuthFail(code: Int, message: String?) {
@@ -148,13 +148,13 @@ fun TencentMapView(
                 override fun onAuthSuccess() {
                     mainHandler.post { authError = null }
                 }
-            })
+            },)
     }
     val mapView = remember(mapKey) {
         TextureMapView(context, mapOptions).apply {
             setBackgroundColor(
                 if (isDark) AndroidColor.parseColor("#161618")
-                else AndroidColor.parseColor("#F8F9FB")
+                else AndroidColor.parseColor("#F8F9FB"),
             )
         }
     }
@@ -194,7 +194,6 @@ fun TencentMapView(
         }
     }
 
-    // Update map center anchor and logo clearance whenever the bottom sheet height changes
     DisposableEffect(bottomInsetPx, mapView) {
         val map = holder.map
         if (map != null) {
@@ -203,7 +202,7 @@ fun TencentMapView(
                 runCatching {
                     map.setCameraCenterProportion(
                         0.5f,
-                        centerProportion(mapView.height, bottomInsetPx)
+                        centerProportion(mapView.height, bottomInsetPx),
                     )
                 }
             }
@@ -211,8 +210,7 @@ fun TencentMapView(
         onDispose { }
     }
 
-    // Re-apply frame rate and gesture lock directly on setting changes, even if AndroidView
-    // skips an update pass, so the SDK renderer never stays stuck at its default 60 FPS.
+    // 设置变更时直接重应用帧率，避免 AndroidView 跳过 update 后仍停留在默认 60 FPS
     DisposableEffect(mapView, frameRateLimitEnabled) {
         val target = if (frameRateLimitEnabled) {
             MAP_FRAME_RATE_LIMITED_FPS
@@ -263,7 +261,7 @@ fun TencentMapView(
                 }
                 map.updateLogoAboveInset(bottomInsetPx + logoBottomGapPx, logoLeftMarginPx)
                 map.setMapType(
-                    if (latestIsDark) TencentMap.MAP_TYPE_DARK else TencentMap.MAP_TYPE_NORMAL
+                    if (latestIsDark) TencentMap.MAP_TYPE_DARK else TencentMap.MAP_TYPE_NORMAL,
                 )
 
                 val initialWgs = LatLng(latestLatWgs, latestLngWgs)
@@ -272,13 +270,13 @@ fun TencentMapView(
                 holder.marker = map.addMarker(
                     MarkerOptions(initialLatLng)
                         .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE))
-                        .anchor(0.5f, 1f)
+                        .anchor(0.5f, 1f),
                 )
                 holder.lastCenteredWgs = initialWgs
                 map.moveCamera(CameraUpdateFactory.newLatLngZoom(initialLatLng, 13f))
                 map.setCameraCenterProportion(
                     0.5f,
-                    centerProportion(mapView.height, latestBottomInsetPx)
+                    centerProportion(mapView.height, latestBottomInsetPx),
                 )
                 map.addOnMapLoadedCallback {
                     val target = if (latestFrameRateLimitEnabled) {
@@ -291,11 +289,9 @@ fun TencentMapView(
                     runCatching { map.setMapFrameRate(target) }
                 }
 
-                // Tencent SDK reports the first tap immediately even when it becomes a double tap.
-                // Delay single-tap confirmation and cancel it on a second tap / double tap.
+                // SDK 在双击时也会立即上报首次单击：延迟确认单击，遇第二次点击或双击则取消
                 val gestureListener = object : SimpleMapGestureListener() {
                     override fun onDown(x: Float, y: Float): Boolean {
-                        // Any new touch down means a pending single-tap confirmation is no longer final.
                         holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
                         holder.pendingTapRunnable = null
                         return false
@@ -306,7 +302,7 @@ fun TencentMapView(
                             SystemClock.uptimeMillis() + MAP_DOUBLE_TAP_SUPPRESS_MS
                         holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
                         holder.pendingTapRunnable = null
-                        // Return false so the SDK keeps its native double-tap zoom behavior.
+                        // 返回 false 保留 SDK 原生双击缩放行为
                         return false
                     }
                 }
@@ -357,9 +353,9 @@ fun TencentMapView(
                         val gcj = CoordTransform.wgs84ToGcj02(latWgs, lngWgs)
                         holder.lastCenteredWgs = LatLng(latWgs, lngWgs)
                         map.animateCamera(
-                            CameraUpdateFactory.newLatLng(TencentLatLng(gcj.lat, gcj.lng))
+                            CameraUpdateFactory.newLatLng(TencentLatLng(gcj.lat, gcj.lng)),
                         )
-                    }
+                    },
                 )
 
                 mapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
@@ -368,7 +364,7 @@ fun TencentMapView(
                         runCatching {
                             map.setCameraCenterProportion(
                                 0.5f,
-                                centerProportion(h, latestBottomInsetPx)
+                                centerProportion(h, latestBottomInsetPx),
                             )
                         }
                     }
@@ -403,7 +399,7 @@ fun TencentMapView(
                     runCatching {
                         map.setMapType(
                             if (latestIsDark) TencentMap.MAP_TYPE_DARK
-                            else TencentMap.MAP_TYPE_NORMAL
+                            else TencentMap.MAP_TYPE_NORMAL,
                         )
                     }
                 }
@@ -414,7 +410,7 @@ fun TencentMapView(
                         lastCentered.lat,
                         lastCentered.lng,
                         wgsLat,
-                        wgsLng
+                        wgsLng,
                     ) > 1500.0
                 if (movedFar) {
                     val currentZoom = runCatching { map.cameraPosition.zoom }
@@ -430,11 +426,11 @@ fun TencentMapView(
                     runCatching {
                         map.setCameraCenterProportion(
                             0.5f,
-                            centerProportion(h, latestBottomInsetPx)
+                            centerProportion(h, latestBottomInsetPx),
                         )
                     }
                 }
-            }
+            },
         )
 
         authError?.let { err ->
@@ -442,12 +438,12 @@ fun TencentMapView(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(24.dp),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = err,
                     style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.error
+                    color = MiuixTheme.colorScheme.error,
                 )
             }
         }

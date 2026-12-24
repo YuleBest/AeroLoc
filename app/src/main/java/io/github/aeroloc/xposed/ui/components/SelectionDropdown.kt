@@ -17,7 +17,7 @@ fun <T> SelectionDropdown(
     modifier: Modifier = Modifier,
     summary: String? = null,
     startAction: (@Composable () -> Unit)? = null,
-    backdrop: Backdrop? = null
+    backdrop: Backdrop? = null,
 ) {
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val labels = options.map(optionLabel)
@@ -33,7 +33,7 @@ fun <T> SelectionDropdown(
             },
             backdrop = backdrop,
             startAction = startAction,
-            modifier = modifier
+            modifier = modifier,
         )
     } else {
         OverlayDropdownPreference(
@@ -45,7 +45,7 @@ fun <T> SelectionDropdown(
                 options.getOrNull(index)?.let(onSelect)
             },
             startAction = startAction,
-            modifier = modifier
+            modifier = modifier,
         )
     }
 }

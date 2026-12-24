@@ -34,7 +34,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun AtmosphericBackground(
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     Box(modifier = modifier.background(MiuixTheme.colorScheme.surface)) {
         content()
@@ -52,14 +52,14 @@ fun GlassCard(
     glass: Boolean = false,
     cornerRadius: Dp = 16.dp,
     contentPadding: Dp = 16.dp,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     if (glass) {
         MiuixGlassCard(
             modifier = modifier,
             cornerRadius = cornerRadius,
             insideMargin = PaddingValues(contentPadding),
-            content = content
+            content = content,
         )
         return
     }
@@ -73,7 +73,7 @@ fun GlassCard(
         cornerRadius = cornerRadius,
         insideMargin = PaddingValues(contentPadding),
         colors = CardDefaults.defaultColors(color = containerColor),
-        content = content
+        content = content,
     )
 }
 
@@ -84,7 +84,7 @@ fun GlassCard(
 fun StatusPill(
     text: String,
     dotColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val isDark = LocalAeroLocDark.current
     val bg = dotColor.copy(alpha = if (isDark) 0.16f else 0.10f)
@@ -94,25 +94,25 @@ fun StatusPill(
         shape = CircleShape,
         color = bg,
         contentColor = dotColor,
-        border = BorderStroke(0.75.dp, border)
+        border = BorderStroke(0.75.dp, border),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.Center,
         ) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(dotColor)
+                    .background(dotColor),
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = text,
                 style = MiuixTheme.textStyles.footnote2,
                 color = dotColor,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
             )
         }
     }

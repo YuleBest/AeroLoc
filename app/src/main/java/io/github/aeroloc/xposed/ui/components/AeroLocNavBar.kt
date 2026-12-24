@@ -19,7 +19,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 
 enum class AeroLocTab(
     val label: String,
-    val symbol: VariableSymbol
+    val symbol: VariableSymbol,
 ) {
     LOCATION("定位", MiuixIcons.Symbol.Location),
     ROUTE("轨迹", MiuixIcons.Symbol.MapAlbum),
@@ -31,14 +31,14 @@ enum class AeroLocTab(
 fun AeroLocBottomBar(
     selectedTab: AeroLocTab,
     onSelectTab: (AeroLocTab) -> Unit,
-    backdrop: Backdrop? = null
+    backdrop: Backdrop? = null,
 ) {
     val items = remember {
         AeroLocTab.entries.map { tab ->
             GlassNavigationItem(
                 icon = tab.symbol.toImageVector(weight = SymbolWeights.Demibold),
                 label = tab.label,
-                contentDescription = tab.label
+                contentDescription = tab.label,
             )
         }
     }
@@ -49,6 +49,6 @@ fun AeroLocBottomBar(
             AeroLocTab.entries.getOrNull(index)?.let(onSelectTab)
         },
         backdrop = backdrop,
-        modifier = Modifier.padding(horizontal = 24.dp)
+        modifier = Modifier.padding(horizontal = 24.dp),
     )
 }

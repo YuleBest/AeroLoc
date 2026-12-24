@@ -47,14 +47,14 @@ object AtmosphericTokens {
         if (isDark) Color(0xFF9E9E9E) else Color(0xFF6B6B6B)
 }
 
-// Tabular numeric styles using unified body SansSerif + tnum
+// 等宽数字样式：统一正文 SansSerif 字体并开启 tnum
 val TabularDisplayStyle = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.SemiBold,
     fontFeatureSettings = "tnum",
     fontSize = 20.sp,
     lineHeight = 26.sp,
-    letterSpacing = (-0.4).sp
+    letterSpacing = (-0.4).sp,
 )
 
 val TabularMonoStyle = TextStyle(
@@ -62,7 +62,7 @@ val TabularMonoStyle = TextStyle(
     fontWeight = FontWeight.Medium,
     fontFeatureSettings = "tnum",
     fontSize = 14.sp,
-    lineHeight = 20.sp
+    lineHeight = 20.sp,
 )
 
 val TabularCompactStyle = TextStyle(
@@ -70,22 +70,22 @@ val TabularCompactStyle = TextStyle(
     fontWeight = FontWeight.Medium,
     fontFeatureSettings = "tnum",
     fontSize = 12.sp,
-    lineHeight = 16.sp
+    lineHeight = 16.sp,
 )
 
 private val MonospaceDisplayStyle = TabularDisplayStyle.copy(
     fontFamily = FontFamily.Monospace,
-    fontFeatureSettings = null
+    fontFeatureSettings = null,
 )
 
 private val MonospaceMonoStyle = TabularMonoStyle.copy(
     fontFamily = FontFamily.Monospace,
-    fontFeatureSettings = null
+    fontFeatureSettings = null,
 )
 
 private val MonospaceCompactStyle = TabularCompactStyle.copy(
     fontFamily = FontFamily.Monospace,
-    fontFeatureSettings = null
+    fontFeatureSettings = null,
 )
 
 @Composable
@@ -107,7 +107,7 @@ fun AeroLocTheme(
     paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
     colorSpec: ThemeColorSpec = ThemeColorSpec.Spec2021,
     monospaceFont: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
     val isDark = when (darkModeOverride) {
@@ -142,14 +142,14 @@ fun AeroLocTheme(
             colorSchemeMode = colorSchemeMode,
             colorSpec = colorSpec,
             paletteStyle = paletteStyle,
-            isDark = isDark
+            isDark = isDark,
         )
     }
 
     MiuixTheme(controller = controller) {
         CompositionLocalProvider(
             LocalAeroLocDark provides isDark,
-            LocalAeroLocMonospace provides monospaceFont
+            LocalAeroLocMonospace provides monospaceFont,
         ) {
             content()
         }

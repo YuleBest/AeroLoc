@@ -36,7 +36,7 @@ fun SectionGroup(
     modifier: Modifier = Modifier,
     footer: String? = null,
     glass: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         SmallTitle(text = title)
@@ -46,14 +46,14 @@ fun SectionGroup(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
                 insideMargin = PaddingValues(0.dp),
-                content = content
+                content = content,
             )
         } else {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
-                insideMargin = PaddingValues(0.dp)
+                insideMargin = PaddingValues(0.dp),
             ) {
                 content()
             }
@@ -63,7 +63,7 @@ fun SectionGroup(
                 text = footer,
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp),
             )
         }
     }
@@ -75,7 +75,7 @@ fun AeroSegmentedTabRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     backdrop: Backdrop,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
     GlassSegmentedTabRow(
@@ -84,7 +84,7 @@ fun AeroSegmentedTabRow(
         onSelect = onSelect,
         backdrop = backdrop,
         modifier = modifier,
-        surfaceAlpha = if (backgroundBlurEnabled) 1f else 0f
+        surfaceAlpha = if (backgroundBlurEnabled) 1f else 0f,
     )
 }
 
@@ -99,14 +99,14 @@ fun AeroListItem(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable RowScope.() -> Unit)? = null
+    trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val titleColors = BasicComponentDefaults.titleColor(color = titleColor)
     val summaryColors = BasicComponentDefaults.summaryColor(color = summaryColor)
     val effectiveModifier = if (onLongClick != null) {
         modifier.combinedClickable(
             onClick = { onClick?.invoke() },
-            onLongClick = onLongClick
+            onLongClick = onLongClick,
         )
     } else {
         modifier
@@ -121,14 +121,14 @@ fun AeroListItem(
             startAction = leading,
             endActions = trailing,
             modifier = effectiveModifier,
-            onClick = effectiveOnClick
+            onClick = effectiveOnClick,
         )
     } else {
         BasicComponent(
             startAction = leading,
             endActions = trailing,
             modifier = effectiveModifier,
-            onClick = effectiveOnClick
+            onClick = effectiveOnClick,
         ) {
             Text(
                 text = title,
@@ -136,7 +136,7 @@ fun AeroListItem(
                 color = titleColor,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             summaryContent()
         }
@@ -152,13 +152,13 @@ fun GroupedCardSegment(
     isFirst: Boolean,
     isLast: Boolean,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(
         topStart = if (isFirst) 16.dp else 0.dp,
         topEnd = if (isFirst) 16.dp else 0.dp,
         bottomStart = if (isLast) 16.dp else 0.dp,
-        bottomEnd = if (isLast) 16.dp else 0.dp
+        bottomEnd = if (isLast) 16.dp else 0.dp,
     )
     Column(
         modifier = modifier
@@ -166,7 +166,7 @@ fun GroupedCardSegment(
             .padding(horizontal = 12.dp)
             .clip(shape)
             .background(MiuixTheme.colorScheme.surfaceContainer),
-        content = content
+        content = content,
     )
 }
 
@@ -178,7 +178,7 @@ fun AeroTextField(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
 ) {
     top.yukonga.miuix.kmp.basic.TextField(
         value = value,
@@ -187,7 +187,7 @@ fun AeroTextField(
         label = label,
         useLabelAsPlaceholder = true,
         enabled = enabled,
-        singleLine = singleLine
+        singleLine = singleLine,
     )
 }
 
@@ -199,7 +199,7 @@ fun AeroGlassTextField(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
 ) {
     GlassTextField(
         value = value,
@@ -208,7 +208,7 @@ fun AeroGlassTextField(
         label = label,
         useLabelAsPlaceholder = true,
         enabled = enabled,
-        singleLine = singleLine
+        singleLine = singleLine,
     )
 }
 
@@ -217,14 +217,14 @@ fun AeroPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit
+    content: @Composable RowScope.() -> Unit,
 ) {
     Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.buttonColorsPrimary(),
-        content = content
+        content = content,
     )
 }
 
@@ -233,13 +233,13 @@ fun AeroSecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit
+    content: @Composable RowScope.() -> Unit,
 ) {
     Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(),
-        content = content
+        content = content,
     )
 }
