@@ -13,7 +13,7 @@ data class LivePacket(
     val alt: Double,
     val speed: Float,
     val bearing: Float,
-    val ts: Long
+    val ts: Long,
 )
 
 /**
@@ -131,7 +131,7 @@ object ConfigPacketCodec {
                 blockWifiScan = obj.optBoolean("blockWifiScan", true),
                 blockNmea = obj.optBoolean("blockNmea", true),
                 spoofSystemNlp = obj.optBoolean("spoofSystemNlp", true),
-                appOverrides = overrides
+                appOverrides = overrides,
             )
         }.getOrNull()
     }
@@ -180,7 +180,7 @@ object ConfigPacketCodec {
                 alt = alt,
                 speed = spd,
                 bearing = CoordValidator.sanitizeBearing(brg),
-                ts = ts
+                ts = ts,
             )
         }.getOrNull()
     }

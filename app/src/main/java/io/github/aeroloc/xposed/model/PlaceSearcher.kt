@@ -20,7 +20,7 @@ data class PlaceSearchItem(
     val displayName: String,
     val address: String,
     val lat: Double,
-    val lng: Double
+    val lng: Double,
 )
 
 sealed interface PlaceSearchResult {
@@ -41,7 +41,7 @@ object PlaceSearcher {
         tileProvider: TileProvider,
         defaultProvider: SearchProvider,
         amapKey: String,
-        tencentKey: String
+        tencentKey: String,
     ): SearchSource {
         if (tileProvider == TileProvider.OSM_STANDARD) return SearchSource.NOMINATIM
         val tilePreferred = when (tileProvider) {
@@ -53,7 +53,7 @@ object PlaceSearcher {
         if (tilePreferred != null && keyFor(tilePreferred, amapKey, tencentKey).isNotBlank()) {
             return tilePreferred.toSource()
         }
-        // No dedicated key for this map source: fall back to the configured default search provider.
+        // 当前图源未配置专用 Key：回退到用户配置的默认搜索源
         if (keyFor(defaultProvider, amapKey, tencentKey).isNotBlank()) {
             return defaultProvider.toSource()
         }
@@ -92,7 +92,7 @@ object PlaceSearcher {
         val safeLng = CoordValidator.sanitizeLng(nearLng)
         val boundary = URLEncoder.encode(
             String.format(Locale.US, "nearby(%.6f,%.6f,1000,1)", safeLat, safeLng),
-            "UTF-8"
+            "UTF-8",
         )
         val encodedKey = URLEncoder.encode(key.trim(), "UTF-8")
         return "https://apis.map.qq.com/ws/place/v1/search?keyword=$q&boundary=$boundary" +
@@ -222,7 +222,7 @@ object PlaceSearcher {
         amapKey: String,
         tencentKey: String,
         nearLat: Double,
-        nearLng: Double
+        nearLng: Double,
     ): PlaceSearchResult = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext PlaceSearchResult.Success(emptyList())
         missingKeyMessage(source, amapKey, tencentKey)?.let {

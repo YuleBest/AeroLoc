@@ -53,7 +53,7 @@ object RouteSimulator {
             longitude = lng,
             speed = speed,
             bearing = bearing,
-            forceLocalFlush = forceLocalFlush
+            forceLocalFlush = forceLocalFlush,
         )
     }
 
@@ -97,7 +97,7 @@ object RouteSimulator {
 
     fun start(
         overrideWaypoints: List<RouteWaypoint>? = null,
-        sink: RouteCoordinateSink? = null
+        sink: RouteCoordinateSink? = null,
     ) {
         scope.launch {
             startSerialized(overrideWaypoints, sink)
@@ -156,7 +156,7 @@ object RouteSimulator {
     }
 
     fun stop() {
-        // Increment generation and release movement ownership immediately so any in-flight tick aborts before emitting
+        // 立即停止并递增 generation、释放移动所有权，使在途 tick 在发数前中止
         generation.incrementAndGet()
         MovementArbiter.release(MovementOwner.ROUTE, activeRouteToken)
         scope.launch {
@@ -166,7 +166,7 @@ object RouteSimulator {
 
     private fun startSerialized(
         overrideWaypoints: List<RouteWaypoint>?,
-        explicitSink: RouteCoordinateSink?
+        explicitSink: RouteCoordinateSink?,
     ) {
         val current = _state.value
         if (overrideWaypoints == null && current.isRunning && current.isPaused) {
@@ -175,18 +175,18 @@ object RouteSimulator {
             return
         }
 
-        // Freeze immutable waypoint snapshot at start(); never re-read live repository waypoints mid-flight
+        // start() 时冻结不可变航点快照，模拟途中绝不重读仓库实时航点
         val routeSnapshot = (overrideWaypoints ?: waypointsProvider())
             .filter { CoordValidator.isValidLat(it.latitude) && CoordValidator.isValidLng(it.longitude) }
             .toList()
         if (routeSnapshot.size < 2) return
 
-        // Precompute all segment lengths & total distance ONCE at start() (zero per-tick Haversine / reversed() allocs)
+        // start() 时一次性预计算全部分段长度与总距离，避免每 tick 重算 Haversine 或产生 reversed() 分配
         val segmentLengths = computeSegmentLengths(routeSnapshot)
         val totalDist = segmentLengths.sum()
         val segCount = segmentLengths.size
 
-        // Stop any existing run cleanly and issue a new generation + movement ownership token
+        // 先干净停止旧任务并发放新一代 generation 与移动所有权令牌
         simJob?.cancel()
         simJob = null
         val gen = generation.incrementAndGet()
@@ -200,7 +200,7 @@ object RouteSimulator {
             currentSegmentIndex = 0,
             progress = 0f,
             totalDistanceMeters = totalDist,
-            traveledDistanceMeters = 0.0
+            traveledDistanceMeters = 0.0,
         )
 
         simJob = scope.launch {
@@ -225,7 +225,7 @@ object RouteSimulator {
 
                 val myToken = activeRouteToken
                 if (!MovementArbiter.isOwner(MovementOwner.ROUTE, myToken)) {
-                    // Joystick synchronously acquired ownership; wait without emitting until paused or re-acquired
+                    // 摇杆已同步抢占所有权：暂停发射等待，直到摇杆释放或模拟重获所有权
                     delay(minOf(100L, tickMs.coerceAtLeast(10L)))
                     continue
                 }
@@ -255,7 +255,7 @@ object RouteSimulator {
                                         currentSegmentIndex = segCount,
                                         progress = 1f,
                                         totalDistanceMeters = totalDist,
-                                        traveledDistanceMeters = totalDist
+                                        traveledDistanceMeters = totalDist,
                                     )
                                 }
                             }
@@ -302,7 +302,7 @@ object RouteSimulator {
                     }
                 }
 
-                // Re-verify generation, active state, pause flag, and MovementArbiter ownership right before emitting
+                // 发射前复核 generation、运行状态、暂停标记与 MovementArbiter 所有权
                 if (gen != generation.get() || !isActive || _state.value.isPaused ||
                     !MovementArbiter.isOwner(MovementOwner.ROUTE, myToken)
                 ) {
@@ -322,7 +322,7 @@ object RouteSimulator {
                         lat = p1.latitude,
                         lng = p1.longitude,
                         bearingDeg = bearing.toDouble(),
-                        distanceMeters = distInSeg
+                        distanceMeters = distInSeg,
                     )
                     (explicitSink ?: coordinateSink)(curPos.lat, curPos.lng, actualSpeed, bearing, false)
                 }
@@ -339,7 +339,7 @@ object RouteSimulator {
                             currentSegmentIndex = clampedSeg,
                             progress = progress,
                             totalDistanceMeters = totalDist,
-                            traveledDistanceMeters = clampedTraveled
+                            traveledDistanceMeters = clampedTraveled,
                         )
                     }
                 }
@@ -363,7 +363,7 @@ object RouteSimulator {
         return DoubleArray(waypoints.size - 1) { i ->
             CoordTransform.haversineMeters(
                 waypoints[i].latitude, waypoints[i].longitude,
-                waypoints[i + 1].latitude, waypoints[i + 1].longitude
+                waypoints[i + 1].latitude, waypoints[i + 1].longitude,
             )
         }
     }
@@ -374,7 +374,7 @@ object RouteSimulator {
         for (i in 0 until points.size - 1) {
             sum += CoordTransform.haversineMeters(
                 points[i].first, points[i].second,
-                points[i + 1].first, points[i + 1].second
+                points[i + 1].first, points[i + 1].second,
             )
         }
         return sum
@@ -400,7 +400,7 @@ object RouteSimulator {
                 longitude = lng,
                 speed = speed,
                 bearing = bearing,
-                forceLocalFlush = forceLocalFlush
+                forceLocalFlush = forceLocalFlush,
             )
         }
         enableMockIfNeeded = {

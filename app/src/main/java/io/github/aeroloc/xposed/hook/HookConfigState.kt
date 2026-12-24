@@ -8,7 +8,7 @@ import io.github.aeroloc.xposed.model.CoordValidator
 data class OverrideCoord(
     val latitude: Double,
     val longitude: Double,
-    val altitude: Double
+    val altitude: Double,
 )
 
 data class HookConfigSnapshot(
@@ -27,7 +27,7 @@ data class HookConfigSnapshot(
     val blockWifiScan: Boolean = true,
     val blockNmea: Boolean = true,
     val spoofSystemNlp: Boolean = true,
-    val appOverrides: Map<String, OverrideCoord> = emptyMap()
+    val appOverrides: Map<String, OverrideCoord> = emptyMap(),
 ) {
     companion object {
         val SYSTEM_NLP_PACKAGES: Set<String> = setOf(
@@ -40,7 +40,7 @@ data class HookConfigSnapshot(
             "com.tencent.android.location",
             "com.qualcomm.location",
             "com.xiaomi.metoknlp",
-            "com.huawei.lbs"
+            "com.huawei.lbs",
         )
     }
 
@@ -135,7 +135,7 @@ class HookConfigState {
                 applyLivePacketJsonLocked(rawLiveJson)
             }
 
-            // Backward-compatible fallback for legacy individual keys when v1 snapshot is absent
+            // 缺少 v1 快照时回退到旧版散键
             val overrides = HashMap<String, OverrideCoord>()
             runCatching {
                 prefs.all.forEach { (key, value) ->
@@ -167,7 +167,7 @@ class HookConfigState {
                 blockWifiScan = prefs.getBoolean(ConfigKeys.KEY_BLOCK_WIFI_SCAN, true),
                 blockNmea = prefs.getBoolean(ConfigKeys.KEY_BLOCK_NMEA, true),
                 spoofSystemNlp = prefs.getBoolean(ConfigKeys.KEY_SPOOF_SYSTEM_NLP, true),
-                appOverrides = overrides
+                appOverrides = overrides,
             )
             publishSnapshotLocked()
         }
@@ -195,12 +195,12 @@ class HookConfigState {
                 return
             }
         }
-        // Legacy fallback for individual keys
+        // 旧版散键回退
         synchronized(updateLock) {
             val cur = rawSnapshot
             rawSnapshot = when {
                 key == ConfigKeys.KEY_ENABLED -> cur.copy(
-                    enabled = prefs.getBoolean(ConfigKeys.KEY_ENABLED, cur.enabled)
+                    enabled = prefs.getBoolean(ConfigKeys.KEY_ENABLED, cur.enabled),
                 )
                 key == ConfigKeys.KEY_LAT -> {
                     val v = CoordValidator.parseFiniteDouble(prefs.getString(ConfigKeys.KEY_LAT, null))
@@ -215,31 +215,31 @@ class HookConfigState {
                     if (v != null && CoordValidator.isValidAlt(v)) cur.copy(altitude = v) else cur
                 }
                 key == ConfigKeys.KEY_ACCURACY -> cur.copy(
-                    accuracy = CoordValidator.sanitizeAccuracy(prefs.getFloat(ConfigKeys.KEY_ACCURACY, cur.accuracy), cur.accuracy)
+                    accuracy = CoordValidator.sanitizeAccuracy(prefs.getFloat(ConfigKeys.KEY_ACCURACY, cur.accuracy), cur.accuracy),
                 )
                 key == ConfigKeys.KEY_SPEED -> cur.copy(
-                    speed = CoordValidator.sanitizeSpeed(prefs.getFloat(ConfigKeys.KEY_SPEED, cur.speed), cur.speed)
+                    speed = CoordValidator.sanitizeSpeed(prefs.getFloat(ConfigKeys.KEY_SPEED, cur.speed), cur.speed),
                 )
                 key == ConfigKeys.KEY_BEARING -> cur.copy(
-                    bearing = CoordValidator.sanitizeBearing(prefs.getFloat(ConfigKeys.KEY_BEARING, cur.bearing), cur.bearing)
+                    bearing = CoordValidator.sanitizeBearing(prefs.getFloat(ConfigKeys.KEY_BEARING, cur.bearing), cur.bearing),
                 )
                 key == ConfigKeys.KEY_JITTER_ENABLED -> cur.copy(
-                    jitterEnabled = prefs.getBoolean(ConfigKeys.KEY_JITTER_ENABLED, cur.jitterEnabled)
+                    jitterEnabled = prefs.getBoolean(ConfigKeys.KEY_JITTER_ENABLED, cur.jitterEnabled),
                 )
                 key == ConfigKeys.KEY_TARGET_PACKAGES -> cur.copy(
-                    targetPackages = prefs.getStringSet(ConfigKeys.KEY_TARGET_PACKAGES, emptySet())?.toSet() ?: emptySet()
+                    targetPackages = prefs.getStringSet(ConfigKeys.KEY_TARGET_PACKAGES, emptySet())?.toSet() ?: emptySet(),
                 )
                 key == ConfigKeys.KEY_BLOCK_CELL_INFO -> cur.copy(
-                    blockCellInfo = prefs.getBoolean(ConfigKeys.KEY_BLOCK_CELL_INFO, cur.blockCellInfo)
+                    blockCellInfo = prefs.getBoolean(ConfigKeys.KEY_BLOCK_CELL_INFO, cur.blockCellInfo),
                 )
                 key == ConfigKeys.KEY_BLOCK_WIFI_SCAN -> cur.copy(
-                    blockWifiScan = prefs.getBoolean(ConfigKeys.KEY_BLOCK_WIFI_SCAN, cur.blockWifiScan)
+                    blockWifiScan = prefs.getBoolean(ConfigKeys.KEY_BLOCK_WIFI_SCAN, cur.blockWifiScan),
                 )
                 key == ConfigKeys.KEY_BLOCK_NMEA -> cur.copy(
-                    blockNmea = prefs.getBoolean(ConfigKeys.KEY_BLOCK_NMEA, cur.blockNmea)
+                    blockNmea = prefs.getBoolean(ConfigKeys.KEY_BLOCK_NMEA, cur.blockNmea),
                 )
                 key == ConfigKeys.KEY_SPOOF_SYSTEM_NLP -> cur.copy(
-                    spoofSystemNlp = prefs.getBoolean(ConfigKeys.KEY_SPOOF_SYSTEM_NLP, cur.spoofSystemNlp)
+                    spoofSystemNlp = prefs.getBoolean(ConfigKeys.KEY_SPOOF_SYSTEM_NLP, cur.spoofSystemNlp),
                 )
                 key.startsWith(ConfigKeys.KEY_APP_OVERRIDE_PREFIX) -> {
                     val pkg = key.removePrefix(ConfigKeys.KEY_APP_OVERRIDE_PREFIX)
@@ -304,7 +304,7 @@ class HookConfigState {
             blockWifiScan = parsed.blockWifiScan,
             blockNmea = parsed.blockNmea,
             spoofSystemNlp = parsed.spoofSystemNlp,
-            appOverrides = overrides
+            appOverrides = overrides,
         )
         publishSnapshotLocked()
         return true
@@ -322,7 +322,7 @@ class HookConfigState {
             longitude = pkt.lng,
             altitude = pkt.alt,
             speed = pkt.speed,
-            bearing = pkt.bearing
+            bearing = pkt.bearing,
         )
         publishSnapshotLocked()
         return true
@@ -405,7 +405,7 @@ class HookConfigState {
                 blockWifiScan = saved["cfg_wifi"] as? Boolean ?: true,
                 blockNmea = saved["cfg_nmea"] as? Boolean ?: true,
                 spoofSystemNlp = saved["cfg_spoof_nlp"] as? Boolean ?: true,
-                appOverrides = parsedOverrides
+                appOverrides = parsedOverrides,
             )
             fuseTrippedAtRevision = (saved["cfg_fuse_tripped_rev"] as? Long)?.let {
                 if (it >= 0L) it else -1L

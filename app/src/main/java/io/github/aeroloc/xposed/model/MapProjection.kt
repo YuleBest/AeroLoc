@@ -61,7 +61,7 @@ object MapProjection {
             val s = BAIDU_E * sin(phi)
             val mx = BAIDU_R * lam
             val my = BAIDU_R * ln(
-                tan(PI / 4.0 + phi / 2.0) * ((1.0 - s) / (1.0 + s)).pow(BAIDU_E / 2.0)
+                tan(PI / 4.0 + phi / 2.0) * ((1.0 - s) / (1.0 + s)).pow(BAIDU_E / 2.0),
             )
             val scale = 2.0.pow(zoom - 18.0)
             WorldPoint(mx * scale, -my * scale)
@@ -85,7 +85,7 @@ object MapProjection {
             repeat(8) {
                 val sinPhi = sin(phi)
                 val nextPhi = PI / 2.0 - 2.0 * atan(
-                    t * ((1.0 - BAIDU_E * sinPhi) / (1.0 + BAIDU_E * sinPhi)).pow(BAIDU_E / 2.0)
+                    t * ((1.0 - BAIDU_E * sinPhi) / (1.0 + BAIDU_E * sinPhi)).pow(BAIDU_E / 2.0),
                 )
                 if (kotlin.math.abs(nextPhi - phi) < 1e-12) {
                     phi = nextPhi

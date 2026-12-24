@@ -64,7 +64,7 @@ object CoordValidator {
         return ov.copy(
             latitude = sanitizeLat(ov.latitude),
             longitude = sanitizeLng(ov.longitude),
-            altitude = sanitizeAlt(ov.altitude)
+            altitude = sanitizeAlt(ov.altitude),
         )
     }
 
@@ -78,7 +78,7 @@ object CoordValidator {
             bearing = sanitizeBearing(cfg.bearing),
             revision = cfg.revision.coerceAtLeast(0L),
             updatedAt = cfg.updatedAt.coerceAtLeast(0L),
-            appOverrides = cfg.appOverrides.mapValues { (_, ov) -> sanitizeOverride(ov) }
+            appOverrides = cfg.appOverrides.mapValues { (_, ov) -> sanitizeOverride(ov) },
         )
     }
 }

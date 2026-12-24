@@ -11,7 +11,7 @@ enum class TileProvider(
     val id: String,
     val label: String,
     val usesGcj02: Boolean,
-    val usesBd09: Boolean = false
+    val usesBd09: Boolean = false,
 ) {
     AMAP_STANDARD("amap", "高德地图 (GCJ-02)", true),
     TENCENT_STANDARD("tencent", "腾讯地图 (GCJ-02)", true),
@@ -41,7 +41,7 @@ data class AppOverride(
     val packageName: String,
     val latitude: Double,
     val longitude: Double,
-    val altitude: Double = ConfigKeys.DEFAULT_ALT
+    val altitude: Double = ConfigKeys.DEFAULT_ALT,
 ) {
     fun serialize(): String = "$latitude,$longitude,$altitude"
 
@@ -82,7 +82,7 @@ data class MockConfig(
     val blockWifiScan: Boolean = true,
     val blockNmea: Boolean = true,
     val spoofSystemNlp: Boolean = true,
-    val appOverrides: Map<String, AppOverride> = emptyMap()
+    val appOverrides: Map<String, AppOverride> = emptyMap(),
 )
 
 data class FavoriteLocation(
@@ -90,20 +90,20 @@ data class FavoriteLocation(
     val name: String,
     val latitude: Double,
     val longitude: Double,
-    val altitude: Double = ConfigKeys.DEFAULT_ALT
+    val altitude: Double = ConfigKeys.DEFAULT_ALT,
 )
 
 data class RouteWaypoint(
     val id: String,
     val latitude: Double,
     val longitude: Double,
-    val label: String = ""
+    val label: String = "",
 )
 
 data class InstalledAppInfo(
     val packageName: String,
     val appName: String,
-    val isSystem: Boolean
+    val isSystem: Boolean,
 )
 
 data class RouteState(
@@ -112,7 +112,7 @@ data class RouteState(
     val currentSegmentIndex: Int = 0,
     val progress: Float = 0f,
     val totalDistanceMeters: Double = 0.0,
-    val traveledDistanceMeters: Double = 0.0
+    val traveledDistanceMeters: Double = 0.0,
 )
 
 data class HookedTargetSnapshot(
@@ -121,7 +121,7 @@ data class HookedTargetSnapshot(
     val pid: Int,
     val stateName: String,
     val loadedVersionCode: Long,
-    val rawTarget: Any? = null
+    val rawTarget: Any? = null,
 )
 
 data class XposedEngineStatus(
@@ -137,5 +137,5 @@ data class XposedEngineStatus(
     val selinuxStatus: String = "未知",
     val lastHotReloadMessage: String? = null,
     val lastSyncError: String? = null,
-    val syncHealthy: Boolean = true
+    val syncHealthy: Boolean = true,
 )

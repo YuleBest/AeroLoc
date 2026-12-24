@@ -15,14 +15,14 @@ import java.util.UUID
 data class BackupScopeSelection(
     val favorites: Boolean = true,
     val apiKeys: Boolean = true,
-    val settings: Boolean = true
+    val settings: Boolean = true,
 ) {
     val isAnySelected: Boolean get() = favorites || apiKeys || settings
 
     fun intersect(other: BackupScopeSelection): BackupScopeSelection = BackupScopeSelection(
         favorites = favorites && other.favorites,
         apiKeys = apiKeys && other.apiKeys,
-        settings = settings && other.settings
+        settings = settings && other.settings,
     )
 
     companion object {
@@ -39,7 +39,7 @@ data class FavoriteBackup(
 data class ApiKeyBackup(
     val amapKey: String? = null,
     val tencentSearchKey: String? = null,
-    val tencentMapSdkKey: String? = null
+    val tencentMapSdkKey: String? = null,
 )
 
 data class SettingsBackup(
@@ -58,7 +58,7 @@ data class SettingsBackup(
     val monospaceFontEnabled: Boolean = true,
     val mapFrameRateLimitEnabled: Boolean = false,
     val backgroundBlurEnabled: Boolean = true,
-    val engine: MockConfig? = null
+    val engine: MockConfig? = null,
 )
 
 /**
@@ -69,13 +69,13 @@ data class ConfigBackup(
     val exportedAt: Long = 0L,
     val favorites: FavoriteBackup? = null,
     val apiKeys: ApiKeyBackup? = null,
-    val settings: SettingsBackup? = null
+    val settings: SettingsBackup? = null,
 ) {
     val availableScopes: BackupScopeSelection
         get() = BackupScopeSelection(
             favorites = favorites != null,
             apiKeys = apiKeys != null,
-            settings = settings != null
+            settings = settings != null,
         )
 }
 
@@ -96,7 +96,7 @@ object ConfigBackupCodec {
     fun encode(
         backup: ConfigBackup,
         scopes: BackupScopeSelection = BackupScopeSelection.ALL,
-        exportedAt: Long = System.currentTimeMillis()
+        exportedAt: Long = System.currentTimeMillis(),
     ): String {
         require(scopes.isAnySelected) { "至少选择一个导出范围" }
 
@@ -117,7 +117,7 @@ object ConfigBackupCodec {
                 put("favorites", includeFavorites)
                 put("apiKeys", includeApiKeys)
                 put("settings", includeSettings)
-            }
+            },
         )
 
         if (includeFavorites) {
@@ -131,7 +131,7 @@ object ConfigBackupCodec {
                         put("lat", item.latitude)
                         put("lng", item.longitude)
                         put("alt", item.altitude)
-                    }
+                    },
                 )
             }
             val apps = JSONArray()
@@ -144,7 +144,7 @@ object ConfigBackupCodec {
                         put("lat", wp.latitude)
                         put("lng", wp.longitude)
                         put("label", wp.label)
-                    }
+                    },
                 )
             }
             root.put(
@@ -153,7 +153,7 @@ object ConfigBackupCodec {
                     put("locations", locations)
                     put("apps", apps)
                     put("waypoints", waypoints)
-                }
+                },
             )
         }
 
@@ -165,7 +165,7 @@ object ConfigBackupCodec {
                     put("amap", keys.amapKey.orEmpty())
                     put("tencentSearch", keys.tencentSearchKey.orEmpty())
                     put("tencentMapSdk", keys.tencentMapSdkKey.orEmpty())
-                }
+                },
             )
         }
 
@@ -192,7 +192,7 @@ object ConfigBackupCodec {
                     s.engine?.let { engine ->
                         put("engine", JSONObject(ConfigPacketCodec.encodeConfigSnapshot(engine)))
                     }
-                }
+                },
             )
         }
 
@@ -238,7 +238,7 @@ object ConfigBackupCodec {
             exportedAt = root.optLong("exportedAt", 0L).coerceAtLeast(0L),
             favorites = favorites,
             apiKeys = apiKeys,
-            settings = settings
+            settings = settings,
         )
     }
 
@@ -253,7 +253,7 @@ object ConfigBackupCodec {
                 val lng = finiteDouble(item.opt("lng")) ?: continue
                 if (!CoordValidator.isValidLat(lat) || !CoordValidator.isValidLng(lng)) continue
                 val alt = CoordValidator.sanitizeAlt(
-                    finiteDouble(item.opt("alt")) ?: ConfigKeys.DEFAULT_ALT
+                    finiteDouble(item.opt("alt")) ?: ConfigKeys.DEFAULT_ALT,
                 )
                 val id = uniqueId(item.optCleanString("id"), usedIds)
                 val name = item.optCleanString("name").trim().take(MAX_TEXT_LEN).ifEmpty { "收藏点" }
@@ -293,7 +293,7 @@ object ConfigBackupCodec {
         return ApiKeyBackup(
             amapKey = obj.optNullableCleanString("amap")?.trim()?.take(MAX_KEY_LEN),
             tencentSearchKey = obj.optNullableCleanString("tencentSearch")?.trim()?.take(MAX_KEY_LEN),
-            tencentMapSdkKey = obj.optNullableCleanString("tencentMapSdk")?.trim()?.take(MAX_KEY_LEN)
+            tencentMapSdkKey = obj.optNullableCleanString("tencentMapSdk")?.trim()?.take(MAX_KEY_LEN),
         )
     }
 
@@ -337,7 +337,7 @@ object ConfigBackupCodec {
             monospaceFontEnabled = obj.optBoolean("monospaceFontEnabled", true),
             mapFrameRateLimitEnabled = obj.optBoolean("mapFrameRateLimitEnabled", false),
             backgroundBlurEnabled = obj.optBoolean("backgroundBlurEnabled", true),
-            engine = engine
+            engine = engine,
         )
     }
 

@@ -22,7 +22,7 @@ object PhoneHooks {
 
     private data class FieldKey(
         val clazz: Class<*>,
-        val name: String
+        val name: String,
     )
 
     private val methodCache = ConcurrentHashMap<MethodKey, Any>()
@@ -31,7 +31,7 @@ object PhoneHooks {
     fun buildSpecs(
         classLoader: ClassLoader,
         configState: HookConfigState,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ): List<HookSpec> {
         val specs = mutableListOf<HookSpec>()
         val pimClass = runCatching {
@@ -45,7 +45,7 @@ object PhoneHooks {
 
         val declaredMethods = safeDeclaredMethods(pimClass)
 
-        // 1. Hook getAllCellInfo(...) -> return emptyList() or empty ParceledListSlice for targeted apps
+        // getAllCellInfo：目标应用返回 emptyList() 或空 ParceledListSlice
         declaredMethods
             .filter { !Modifier.isAbstract(it.modifiers) && it.name == "getAllCellInfo" }
             .forEach { method ->
@@ -62,10 +62,10 @@ object PhoneHooks {
                         }
                     }
                     chain.proceed()
-                }))
+                },),)
             }
 
-        // 2. Hook getCellLocation(...) -> return null for targeted apps (only when returnType is nullable object)
+        // getCellLocation：目标应用返回 null（仅返回值类型允许空对象时）
         declaredMethods
             .filter { !Modifier.isAbstract(it.modifiers) && it.name == "getCellLocation" }
             .forEach { method ->
@@ -79,11 +79,11 @@ object PhoneHooks {
                         return@Hooker null
                     }
                     chain.proceed()
-                }))
+                },),)
             }
 
-        // 3. Hook requestCellInfoUpdate(...) -> invoke ICellInfoCallback.onCellInfo(emptyList) for targeted apps;
-        //    if callback invocation fails or return type is unsupported, fall back to chain.proceed() so caller never hangs.
+        // requestCellInfoUpdate：目标应用回调 onCellInfo(emptyList)；
+        // 回调失败或返回类型不支持时回退 chain.proceed()，避免调用方永久挂起。
         declaredMethods
             .filter { !Modifier.isAbstract(it.modifiers) && it.name == "requestCellInfoUpdate" }
             .forEach { method ->
@@ -102,12 +102,12 @@ object PhoneHooks {
                             logger(
                                 Log.WARN,
                                 TAG,
-                                "requestCellInfoUpdate: could not invoke ICellInfoCallback.onCellInfo(List) for $callerPkg; falling back to chain.proceed()"
+                                "requestCellInfoUpdate: could not invoke ICellInfoCallback.onCellInfo(List) for $callerPkg; falling back to chain.proceed()",
                             )
                         }
                     }
                     chain.proceed()
-                }))
+                },),)
             }
 
         return specs
@@ -164,9 +164,9 @@ object PhoneHooks {
         thisObject: Any?,
         args: List<Any?>,
         cfg: HookConfigSnapshot,
-        knownPkgArgIndex: Int = -1
+        knownPkgArgIndex: Int = -1,
     ): String? {
-        // 1. CallerIdentity argument
+        // 优先取 CallerIdentity 参数
         for (arg in args) {
             if (arg != null && arg.javaClass.name.endsWith("CallerIdentity")) {
                 val pkg = runCatching {
@@ -176,7 +176,7 @@ object PhoneHooks {
             }
         }
 
-        // 2. Calling UID + PackageManager.getPackagesForUid(uid)
+        // 其次按 Binder 调用 UID 反查包名
         val uid = Binder.getCallingUid()
         if (uid >= 10000 && thisObject != null) {
             val uidPackages = runCatching {
@@ -195,7 +195,7 @@ object PhoneHooks {
             }
         }
 
-        // 3. Fallback when UID < 10000 or uidPackages unavailable: ONLY known callingPackage position
+        // UID < 10000 或反查失败时：仅信已知参数位置上的 callingPackage
         if (knownPkgArgIndex in args.indices) {
             val candidate = args[knownPkgArgIndex] as? String
             if (!candidate.isNullOrEmpty()) return candidate

@@ -141,15 +141,15 @@ object CoordTransform {
 
         val rLat2 = asin(
             (sin(rLat1) * cos(angularDist) + cos(rLat1) * sin(angularDist) * cos(bearingRad))
-                .coerceIn(-1.0, 1.0)
+                .coerceIn(-1.0, 1.0),
         )
         val rLng2 = rLng1 + atan2(
             sin(bearingRad) * sin(angularDist) * cos(rLat1),
-            cos(angularDist) - sin(rLat1) * sin(rLat2)
+            cos(angularDist) - sin(rLat1) * sin(rLat2),
         )
         return LatLng(
             lat = Math.toDegrees(rLat2).coerceIn(-89.9999, 89.9999),
-            lng = ((Math.toDegrees(rLng2) + 540.0) % 360.0) - 180.0
+            lng = ((Math.toDegrees(rLng2) + 540.0) % 360.0) - 180.0,
         )
     }
 }

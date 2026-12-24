@@ -22,7 +22,7 @@ object RealLocationFetcher {
         val longitude: Double,
         val altitude: Double?,
         val accuracyMeters: Float,
-        val provider: String
+        val provider: String,
     )
 
     private const val CURRENT_FIX_TIMEOUT_MS = 8_000L
@@ -30,7 +30,7 @@ object RealLocationFetcher {
     private val CANDIDATE_PROVIDERS = listOf(
         LocationManager.FUSED_PROVIDER,
         LocationManager.NETWORK_PROVIDER,
-        LocationManager.GPS_PROVIDER
+        LocationManager.GPS_PROVIDER,
     )
 
     @SuppressLint("MissingPermission")
@@ -54,13 +54,13 @@ object RealLocationFetcher {
             .filter { it.toRealFix() != null }
             .maxByOrNull { it.time }
 
-        // Return a recent cached fix immediately instead of waiting for a fresh provider callback.
+        // 有近期缓存定位时立即返回，避免干等新的 provider 回调
         val nowMs = System.currentTimeMillis()
         if (lastKnown != null && nowMs - lastKnown.time in 0..FRESH_LAST_KNOWN_MS) {
             lastKnown.toRealFix()?.let { return Result.success(it) }
         }
 
-        // Query all enabled providers concurrently and take the first valid fix.
+        // 并发请求所有已启用的 provider，取首个有效结果
         val freshFix = requestFirstFix(context, lm, enabledProviders)
         if (freshFix != null) return Result.success(freshFix)
 
@@ -112,7 +112,7 @@ object RealLocationFetcher {
                             provider,
                             signals[index],
                             ContextCompat.getMainExecutor(context),
-                            onResult
+                            onResult,
                         )
                     } catch (err: Throwable) {
                         onResult(null)
@@ -130,7 +130,7 @@ object RealLocationFetcher {
             longitude = longitude,
             altitude = alt,
             accuracyMeters = if (hasAccuracy() && accuracy.isFinite()) accuracy else 0f,
-            provider = provider ?: "unknown"
+            provider = provider ?: "unknown",
         )
     }
 }

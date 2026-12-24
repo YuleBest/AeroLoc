@@ -223,7 +223,7 @@ class JoystickOverlayService : Service() {
                 latitude = cfg.latitude,
                 longitude = cfg.longitude,
                 speed = 0f,
-                forceLocalFlush = true
+                forceLocalFlush = true,
             )
         }
     }
@@ -240,13 +240,13 @@ class JoystickOverlayService : Service() {
             this,
             0,
             Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val stopIntent = PendingIntent.getService(
             this,
             1,
             Intent(this, JoystickOverlayService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -269,7 +269,7 @@ class JoystickOverlayService : Service() {
         val channel = NotificationChannel(
             CHANNEL_ID,
             "AeroLoc 悬浮摇杆服务",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_LOW,
         ).apply {
             description = "保持虚拟定位悬浮摇杆与轨迹模拟稳定运行"
         }
@@ -287,7 +287,6 @@ class JoystickOverlayService : Service() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        // Frosted Obsidian instrument panel background (#E6141716 + #29FFFFFF hairline rim)
         val glassBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(22f).toFloat()
@@ -302,7 +301,6 @@ class JoystickOverlayService : Service() {
             setPadding(dp(12f), dp(8f), dp(12f), dp(10f))
         }
 
-        // Header drag handle row
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -324,7 +322,6 @@ class JoystickOverlayService : Service() {
         headerRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(4f), 1) })
         headerRow.addView(closeBtn)
 
-        // Joystick 360 pad
         val padSizePx = dp(AeroLocRepository.joystickSizeDp.value)
         padView = JoystickPadView(
             context = this,
@@ -334,13 +331,13 @@ class JoystickOverlayService : Service() {
                 stickMagnitude = mag
                 stickBearingDeg = bearing
                 if (mag > DEADZONE) {
-                    // Synchronously grab movement ownership on first drag before RouteSimulator can emit
+                    // 首次拖动时同步抢占移动所有权，防止 RouteSimulator 抢先发数
                     acquireJoystickOwnership()
                 }
             },
             onReleasedOrDetached = {
                 stopMovement(resetSpeedIfOwned = true)
-            }
+            },
         ).apply {
             layoutParams = LinearLayout.LayoutParams(padSizePx, padSizePx)
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -348,10 +345,9 @@ class JoystickOverlayService : Service() {
                 override fun onViewDetachedFromWindow(v: View) {
                     stopMovement(resetSpeedIfOwned = true)
                 }
-            })
+            },)
         }
 
-        // Bottom controls row: Speed mode + Route play/pause
         val controlsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -379,7 +375,6 @@ class JoystickOverlayService : Service() {
         expandedContainer.addView(padView)
         expandedContainer.addView(controlsRow)
 
-        // Collapsed frosted pill with blue accent rim
         val pillBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(999f).toFloat()
@@ -405,7 +400,7 @@ class JoystickOverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
+            PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = dp(24f)
@@ -431,7 +426,7 @@ class JoystickOverlayService : Service() {
         target: View,
         params: WindowManager.LayoutParams,
         windowRoot: View,
-        clickFallback: (() -> Unit)? = null
+        clickFallback: (() -> Unit)? = null,
     ) {
         var initX = 0
         var initY = 0
@@ -524,7 +519,7 @@ class JoystickOverlayService : Service() {
                 val px = TypedValue.applyDimension(
                     TypedValue.COMPLEX_UNIT_DIP,
                     sizeDp,
-                    resources.displayMetrics
+                    resources.displayMetrics,
                 ).toInt()
                 if (::padView.isInitialized) {
                     padView.layoutParams = LinearLayout.LayoutParams(px, px)
@@ -567,14 +562,14 @@ class JoystickOverlayService : Service() {
                         cfg.latitude,
                         cfg.longitude,
                         bearing.toDouble(),
-                        distMeters
+                        distMeters,
                     )
                     if (MovementArbiter.isOwner(MovementOwner.JOYSTICK, myToken)) {
                         AeroLocRepository.updateLiveCoordinates(
                             latitude = next.lat,
                             longitude = next.lng,
                             speed = speedMps,
-                            bearing = bearing
+                            bearing = bearing,
                         )
                     }
                 } else if (wasMoving) {
@@ -591,7 +586,7 @@ class JoystickOverlayService : Service() {
     private class JoystickPadView(
         context: Context,
         private val onVectorChanged: (x: Float, y: Float, magnitude: Float, bearingDeg: Float) -> Unit,
-        private val onReleasedOrDetached: () -> Unit
+        private val onReleasedOrDetached: () -> Unit,
     ) : View(context) {
 
         private var knobX = 0f

@@ -81,7 +81,7 @@ class AeroLocModule : XposedModule() {
                     TAG,
                     "检测到 system_server 在开机 ${startElapsedMs}ms 后重启（疑似软重启恢复），" +
                         "已自动临时挂起定位注入以防重启循环（rev=${configState.currentRevision}）；" +
-                        "在 AeroLoc 内切换一次开关或点击热重载即可重新激活。"
+                        "在 AeroLoc 内切换一次开关或点击热重载即可重新激活。",
                 )
             }
             scheduleColdStartWatchdog()
@@ -107,7 +107,7 @@ class AeroLocModule : XposedModule() {
                 configState = configState,
                 dynamicInstaller = { dynamicSpecs ->
                     installSpecs(dynamicSpecs, existingHandles = emptyMap())
-                }
+                },
             ) { priority, tag, msg ->
                 log(priority, tag, msg)
             }
@@ -121,7 +121,7 @@ class AeroLocModule : XposedModule() {
                     log(
                         Log.INFO,
                         TAG,
-                        "Skipping deoptimizeTargets on $fwName (versionCode=$fwCode < 3120) to avoid legacy LSPlant kAccMemorySharedMethod issue"
+                        "Skipping deoptimizeTargets on $fwName (versionCode=$fwCode < 3120) to avoid legacy LSPlant kAccMemorySharedMethod issue",
                     )
                 } else {
                     deoptimizeTargets(SystemServerHooks.collectDeoptimizeTargets(classLoader))
@@ -144,7 +144,7 @@ class AeroLocModule : XposedModule() {
                     log(
                         Log.WARN,
                         TAG,
-                        "onSystemServerStarting was not dispatched within ${COLD_START_WATCHDOG_DELAY_MS}ms; unable to recover services.jar ClassLoader"
+                        "onSystemServerStarting was not dispatched within ${COLD_START_WATCHDOG_DELAY_MS}ms; unable to recover services.jar ClassLoader",
                     )
                     return@schedule
                 }
@@ -153,7 +153,7 @@ class AeroLocModule : XposedModule() {
                     log(
                         Log.WARN,
                         TAG,
-                        "onSystemServerStarting missed (Vector #1124); self-healed late hook installation via recovered services.jar ClassLoader (allowDeopt=false)"
+                        "onSystemServerStarting missed (Vector #1124); self-healed late hook installation via recovered services.jar ClassLoader (allowDeopt=false)",
                     )
                 }
             } catch (t: Throwable) {
@@ -161,7 +161,7 @@ class AeroLocModule : XposedModule() {
             } finally {
                 shutdownWatchdog()
             }
-        }, COLD_START_WATCHDOG_DELAY_MS, TimeUnit.MILLISECONDS)
+        }, COLD_START_WATCHDOG_DELAY_MS, TimeUnit.MILLISECONDS,)
     }
 
     private fun recoverServicesClassLoader(): ClassLoader? {
@@ -174,7 +174,7 @@ class AeroLocModule : XposedModule() {
             Class.forName(
                 "com.android.server.location.provider.LocationProviderManager",
                 false,
-                candidateCl
+                candidateCl,
             )
             candidateCl
         }.getOrNull()
@@ -281,10 +281,10 @@ class AeroLocModule : XposedModule() {
                     configState = configState,
                     dynamicInstaller = { dynamicSpecs ->
                         installSpecs(dynamicSpecs, existingHandles = emptyMap())
-                    }
+                    },
                 ) { priority, tag, msg ->
                     log(priority, tag, msg)
-                }
+                },
             )
         }
         val phCl = phoneClassLoader
@@ -292,7 +292,7 @@ class AeroLocModule : XposedModule() {
             desiredSpecs.addAll(
                 PhoneHooks.buildSpecs(phCl, configState) { priority, tag, msg ->
                     log(priority, tag, msg)
-                }
+                },
             )
         }
 
@@ -332,7 +332,7 @@ class AeroLocModule : XposedModule() {
         log(
             Log.INFO,
             TAG,
-            "onHotReloaded complete: active=${activeHandles.size}, unhookedObsolete=$unhookedCount"
+            "onHotReloaded complete: active=${activeHandles.size}, unhookedObsolete=$unhookedCount",
         )
     }
 
@@ -348,7 +348,7 @@ class AeroLocModule : XposedModule() {
                 log(
                     Log.WARN,
                     TAG,
-                    "deoptimize failed for ${executable.declaringClass.name}#${executable.name}: ${err.message}"
+                    "deoptimize failed for ${executable.declaringClass.name}#${executable.name}: ${err.message}",
                 )
             }
         }
@@ -373,7 +373,7 @@ class AeroLocModule : XposedModule() {
                         log(
                             Log.WARN,
                             TAG,
-                            "replaceHook failed for ${spec.id} (${err.javaClass.simpleName}: ${err.message}); unhooking and reinstalling fresh"
+                            "replaceHook failed for ${spec.id} (${err.javaClass.simpleName}: ${err.message}); unhooking and reinstalling fresh",
                         )
                         runCatching { oldHandle.unhook() }
                         freshCount++
@@ -405,7 +405,7 @@ class AeroLocModule : XposedModule() {
             "Config[$trigger]: enabled=${s.enabled}, targets=${s.targetPackages.size}, " +
                 "lat=${String.format(Locale.US, "%.6f", s.latitude)}, lng=${String.format(Locale.US, "%.6f", s.longitude)}, " +
                 "blockCell=${s.blockCellInfo}, blockWifi=${s.blockWifiScan}, " +
-                "spoofSystemNlp=${s.spoofSystemNlp}, rev=${s.revision}"
+                "spoofSystemNlp=${s.spoofSystemNlp}, rev=${s.revision}",
         )
     }
 
@@ -415,15 +415,15 @@ class AeroLocModule : XposedModule() {
             remotePrefs = prefs
             configState.updateFromPreferences(prefs)
             logConfigSummary("init:$processName")
-            // Atomic single-key JSON snapshot / live packet delivery (zero coordinate tearing)
+            // 单键原子 JSON 快照与实时包下发，避免坐标分量撕裂
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
                 runCatching {
                     when (key) {
                         ConfigKeys.KEY_LIVE_PACKET -> configState.applyLivePacketJson(
-                            sp.getString(ConfigKeys.KEY_LIVE_PACKET, null)
+                            sp.getString(ConfigKeys.KEY_LIVE_PACKET, null),
                         )
                         ConfigKeys.KEY_CONFIG_SNAPSHOT -> configState.applyConfigSnapshotJson(
-                            sp.getString(ConfigKeys.KEY_CONFIG_SNAPSHOT, null)
+                            sp.getString(ConfigKeys.KEY_CONFIG_SNAPSHOT, null),
                         )
                         else -> configState.updateSingleKey(sp, key)
                     }

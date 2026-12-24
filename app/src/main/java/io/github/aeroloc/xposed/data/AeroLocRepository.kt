@@ -44,7 +44,7 @@ object AeroLocRepository {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val registrationLock = Any()
 
-    // Dedicated single-threaded preferences writer with monotonic revision guards (H5)
+    // 单线程偏好写入队列：配合单调递增的 revision 防止乱序覆盖
     private val prefsWriteExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "AeroLoc-PrefsWriter").apply { isDaemon = true }
     }
@@ -161,7 +161,7 @@ object AeroLocRepository {
                 }
             }
         }
-        // M9: Post-Direct-Boot unlock reconcile if RemotePreferences bound while device was still locked
+        // Direct Boot 解锁后补对账：RemotePreferences 若在解锁前已绑定，此处统一收敛
         val rp = remotePrefs
         if (rp != null && !localReconciledWithRemote) {
             val localFallback = getLocalFallbackPrefs(app)
@@ -230,12 +230,12 @@ object AeroLocRepository {
                             it.copy(
                                 connected = false,
                                 runningTargets = emptyList(),
-                                selinuxStatus = readSelinuxStatus()
+                                selinuxStatus = readSelinuxStatus(),
                             )
                         }
                     }
-                })
-                // Only mark registered AFTER registerListener succeeds without throwing
+                },)
+                // 仅在 registerListener 成功返回后才置注册完成标记
                 serviceRegistered = true
             }.onFailure { err ->
                 serviceRegistered = false
@@ -249,7 +249,7 @@ object AeroLocRepository {
      */
     private fun reconcileLocalAndRemote(
         rp: SharedPreferences,
-        localPrefs: SharedPreferences? = appContext?.let { getLocalFallbackPrefs(it) }
+        localPrefs: SharedPreferences? = appContext?.let { getLocalFallbackPrefs(it) },
     ) {
         if (localPrefs != null) {
             localReconciledWithRemote = true
@@ -300,7 +300,7 @@ object AeroLocRepository {
                 it.copy(
                     connected = false,
                     selinuxStatus = selinux,
-                    runningTargets = emptyList()
+                    runningTargets = emptyList(),
                 )
             }
             return
@@ -316,7 +316,7 @@ object AeroLocRepository {
                         pid = target.pid,
                         stateName = target.state.name,
                         loadedVersionCode = target.loadedVersionCode,
-                        rawTarget = target
+                        rawTarget = target,
                     )
                 }
             } else {
@@ -333,14 +333,14 @@ object AeroLocRepository {
                     hasRemoteCap = (props and XposedService.PROP_CAP_REMOTE) != 0L,
                     scope = svc.scope,
                     runningTargets = targets,
-                    selinuxStatus = selinux
+                    selinuxStatus = selinux,
                 )
             }
         }.onFailure { err ->
             _engineStatus.update {
                 it.copy(
                     selinuxStatus = selinux,
-                    lastHotReloadMessage = "状态刷新异常: ${err.message}"
+                    lastHotReloadMessage = "状态刷新异常: ${err.message}",
                 )
             }
         }
@@ -418,8 +418,8 @@ object AeroLocRepository {
             CoordValidator.sanitizeConfig(
                 updated.copy(
                     revision = current.revision + 1L,
-                    updatedAt = System.currentTimeMillis()
-                )
+                    updatedAt = System.currentTimeMillis(),
+                ),
             )
         }
         syncConfig(next)
@@ -436,7 +436,7 @@ object AeroLocRepository {
         altitude: Double = _config.value.altitude,
         speed: Float = _config.value.speed,
         bearing: Float = _config.value.bearing,
-        forceLocalFlush: Boolean = false
+        forceLocalFlush: Boolean = false,
     ) {
         if (!CoordValidator.isValidLat(latitude) || !CoordValidator.isValidLng(longitude)) {
             return
@@ -453,7 +453,7 @@ object AeroLocRepository {
                 longitude = longitude,
                 altitude = safeAlt,
                 speed = safeSpeed,
-                bearing = safeBearing
+                bearing = safeBearing,
             )
         }
 
@@ -558,7 +558,7 @@ object AeroLocRepository {
     private fun enqueueLocalSnapshotWrite(
         lp: SharedPreferences,
         config: MockConfig,
-        pendingLocalSync: Boolean
+        pendingLocalSync: Boolean,
     ) {
         prefsWriteExecutor.execute {
             if (config.revision < lastWrittenLocalRevision) return@execute
@@ -595,7 +595,7 @@ object AeroLocRepository {
         prefs: SharedPreferences,
         config: MockConfig,
         pendingLocalSync: Boolean? = null,
-        useCommit: Boolean = false
+        useCommit: Boolean = false,
     ) {
         val snapshotJson = ConfigPacketCodec.encodeConfigSnapshot(config)
         val editor = prefs.edit()
@@ -631,13 +631,13 @@ object AeroLocRepository {
                     longitude = live.lng,
                     altitude = live.alt,
                     speed = live.speed,
-                    bearing = live.bearing
+                    bearing = live.bearing,
                 )
             }
             return resolved
         }
 
-        // Legacy migration fallback when KEY_CONFIG_SNAPSHOT is absent
+        // 缺少 v1 快照时回退读取旧版散键
         val all = runCatching { prefs.all }.getOrDefault(emptyMap())
         if (all.isEmpty()) return null
 
@@ -672,13 +672,13 @@ object AeroLocRepository {
                 blockWifiScan = prefs.getBoolean(ConfigKeys.KEY_BLOCK_WIFI_SCAN, true),
                 blockNmea = prefs.getBoolean(ConfigKeys.KEY_BLOCK_NMEA, true),
                 spoofSystemNlp = prefs.getBoolean(ConfigKeys.KEY_SPOOF_SYSTEM_NLP, true),
-                appOverrides = overrides
-            )
+                appOverrides = overrides,
+            ),
         )
         return legacy
     }
 
-    // --- Local UI preferences ---
+    // === 本地 UI 偏好 ===
 
     fun setCoordSystem(system: CoordSystem) {
         _coordSystem.value = system
@@ -805,12 +805,12 @@ object AeroLocRepository {
                 favorites = FavoriteBackup(
                     locations = _favorites.value.toList(),
                     apps = _favoriteApps.value.toSet(),
-                    waypoints = _waypoints.value.toList()
+                    waypoints = _waypoints.value.toList(),
                 ),
                 apiKeys = ApiKeyBackup(
                     amapKey = _amapApiKey.value,
                     tencentSearchKey = _tencentApiKey.value,
-                    tencentMapSdkKey = _tencentMapSdkKey.value
+                    tencentMapSdkKey = _tencentMapSdkKey.value,
                 ),
                 settings = SettingsBackup(
                     coordSystem = _coordSystem.value,
@@ -828,10 +828,10 @@ object AeroLocRepository {
                     monospaceFontEnabled = _monospaceFontEnabled.value,
                     mapFrameRateLimitEnabled = _mapFrameRateLimitEnabled.value,
                     backgroundBlurEnabled = _backgroundBlurEnabled.value,
-                    engine = _config.value
-                )
+                    engine = _config.value,
+                ),
             ),
-            scopes = scopes
+            scopes = scopes,
         )
     }
 
@@ -886,7 +886,7 @@ object AeroLocRepository {
                     updateConfig {
                         imported.copy(
                             targetPackages = imported.targetPackages.toSet(),
-                            appOverrides = imported.appOverrides.mapValues { (_, ov) -> ov.copy() }
+                            appOverrides = imported.appOverrides.mapValues { (_, ov) -> ov.copy() },
                         )
                     }
                 }
@@ -927,7 +927,7 @@ object AeroLocRepository {
                 put("packageName", app.packageName)
                 put("appName", app.appName)
                 put("isSystem", app.isSystem)
-            })
+            },)
         }
         appContext?.let { ctx ->
             getLocalUiPrefs(ctx)?.edit()
@@ -954,7 +954,7 @@ object AeroLocRepository {
                 name = safeName,
                 latitude = lat,
                 longitude = lng,
-                altitude = safeAlt
+                altitude = safeAlt,
             )
         }
         _favorites.value = updated
@@ -1020,7 +1020,7 @@ object AeroLocRepository {
                 put("lat", fav.latitude)
                 put("lng", fav.longitude)
                 put("alt", fav.altitude)
-            })
+            },)
         }
         appContext?.let { getLocalUiPrefs(it)?.edit()?.putString(ConfigKeys.KEY_FAVORITES_JSON, arr.toString())?.apply() }
     }
@@ -1033,7 +1033,7 @@ object AeroLocRepository {
                 put("lat", wp.latitude)
                 put("lng", wp.longitude)
                 put("label", wp.label)
-            })
+            },)
         }
         appContext?.let { getLocalUiPrefs(it)?.edit()?.putString(ConfigKeys.KEY_WAYPOINTS_JSON, arr.toString())?.apply() }
     }
@@ -1060,18 +1060,18 @@ object AeroLocRepository {
         _monetEnabled.value = prefs.getBoolean(ConfigKeys.KEY_MONET_ENABLED, false)
         _themePaletteStyle.value = runCatching {
             ThemePaletteStyle.valueOf(
-                prefs.getString(ConfigKeys.KEY_THEME_PALETTE_STYLE, ThemePaletteStyle.TonalSpot.name)!!
+                prefs.getString(ConfigKeys.KEY_THEME_PALETTE_STYLE, ThemePaletteStyle.TonalSpot.name)!!,
             )
         }.getOrDefault(ThemePaletteStyle.TonalSpot)
         _themeColorSpec.value = runCatching {
             ThemeColorSpec.valueOf(
-                prefs.getString(ConfigKeys.KEY_THEME_COLOR_SPEC, ThemeColorSpec.Spec2021.name)!!
+                prefs.getString(ConfigKeys.KEY_THEME_COLOR_SPEC, ThemeColorSpec.Spec2021.name)!!,
             )
         }.getOrDefault(ThemeColorSpec.Spec2021)
         _monospaceFontEnabled.value = prefs.getBoolean(ConfigKeys.KEY_MONOSPACE_FONT_ENABLED, true)
         _mapFrameRateLimitEnabled.value = prefs.getBoolean(
             ConfigKeys.KEY_MAP_FRAME_RATE_LIMIT_ENABLED,
-            false
+            false,
         )
         _backgroundBlurEnabled.value = prefs.getBoolean(ConfigKeys.KEY_BACKGROUND_BLUR_ENABLED, true)
         _defaultSearchProvider.value = runCatching {
@@ -1098,8 +1098,8 @@ object AeroLocRepository {
                         InstalledAppInfo(
                             packageName = pkg,
                             appName = obj.optString("appName", pkg),
-                            isSystem = obj.optBoolean("isSystem", false)
-                        )
+                            isSystem = obj.optBoolean("isSystem", false),
+                        ),
                     )
                 }
                 _installedAppsCache.value = list
@@ -1127,8 +1127,8 @@ object AeroLocRepository {
                             name = obj.optString("name", "收藏点"),
                             latitude = lat,
                             longitude = lng,
-                            altitude = alt
-                        )
+                            altitude = alt,
+                        ),
                     )
                 }
                 _favorites.value = list
@@ -1137,7 +1137,7 @@ object AeroLocRepository {
             val defaults = listOf(
                 FavoriteLocation("seed_bj", "北京 · 天安门广场", 39.904200, 116.407400, 44.0),
                 FavoriteLocation("seed_sh", "上海 · 陆家嘴", 31.239700, 121.499800, 12.0),
-                FavoriteLocation("seed_tk", "东京 · 东京塔", 35.658581, 139.745433, 21.0)
+                FavoriteLocation("seed_tk", "东京 · 东京塔", 35.658581, 139.745433, 21.0),
             )
             _favorites.value = defaults
             persistFavorites(defaults)
@@ -1158,8 +1158,8 @@ object AeroLocRepository {
                             id = obj.optString("id", UUID.randomUUID().toString()),
                             latitude = lat,
                             longitude = lng,
-                            label = obj.optString("label", "航点 ${i + 1}")
-                        )
+                            label = obj.optString("label", "航点 ${i + 1}"),
+                        ),
                     )
                 }
                 _waypoints.value = list

@@ -5,7 +5,7 @@ import java.util.Collections
 
 internal data class ShortCircuitResult(
     val handled: Boolean,
-    val value: Any?
+    val value: Any?,
 )
 
 internal object HookReturnGuards {
@@ -85,7 +85,7 @@ internal object HookReturnGuards {
      */
     fun resolveGetCurrentLocationReturn(
         returnType: Class<*>,
-        cancelTransportSupplier: () -> Any?
+        cancelTransportSupplier: () -> Any?,
     ): ShortCircuitResult {
         return when {
             returnType.name == TYPE_ICANCELLATION_SIGNAL -> {

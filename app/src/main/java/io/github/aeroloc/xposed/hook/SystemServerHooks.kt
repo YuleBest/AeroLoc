@@ -26,7 +26,7 @@ import java.util.function.Function
 data class HookSpec(
     val id: String,
     val executable: Executable,
-    val hooker: XposedInterface.Hooker
+    val hooker: XposedInterface.Hooker,
 )
 
 private class SubsystemMetrics {
@@ -66,11 +66,11 @@ object SystemServerHooks {
     private val NONE = Any()
 
     private val LPM_DEOPTIMIZE_METHODS = setOf(
-        "registerLocationRequest"
+        "registerLocationRequest",
     )
 
     private val LMS_DEOPTIMIZE_METHODS = setOf(
-        "registerLocationListener"
+        "registerLocationListener",
     )
 
     private data class MethodKey(
@@ -82,12 +82,12 @@ object SystemServerHooks {
     private data class ArityMethodKey(
         val clazz: Class<*>,
         val name: String,
-        val paramCount: Int
+        val paramCount: Int,
     )
 
     private data class FieldKey(
         val clazz: Class<*>,
-        val name: String
+        val name: String,
     )
 
     private data class TrackedRegistration(
@@ -97,7 +97,7 @@ object SystemServerHooks {
         @Volatile var initialPushScheduled: Boolean = false,
         @Volatile var hasDeliveredOnce: Boolean = false,
         @Volatile var lastAppliedLat: Double = Double.NaN,
-        @Volatile var lastAppliedLng: Double = Double.NaN
+        @Volatile var lastAppliedLng: Double = Double.NaN,
     )
 
     private val trackedRegistrations: MutableMap<Any, TrackedRegistration> =
@@ -166,7 +166,7 @@ object SystemServerHooks {
         classLoader: ClassLoader,
         configState: HookConfigState,
         dynamicInstaller: ((List<HookSpec>) -> Unit)? = null,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ): List<HookSpec> {
         activeConfigState = configState
         frameworkClassLoader = classLoader
@@ -185,7 +185,7 @@ object SystemServerHooks {
 
     internal fun shouldSkipDeoptimizeForFramework(
         frameworkName: String?,
-        frameworkVersionCode: Long
+        frameworkVersionCode: Long,
     ): Boolean {
         return frameworkName.equals("Vector", ignoreCase = true) &&
             frameworkVersionCode in 1L until LEGACY_VECTOR_MIN_FIXED_CODE
@@ -200,7 +200,7 @@ object SystemServerHooks {
 
         val lpmClass = loadClassOrNull(
             classLoader,
-            "com.android.server.location.provider.LocationProviderManager"
+            "com.android.server.location.provider.LocationProviderManager",
         )
         if (lpmClass != null) {
             var cur: Class<*>? = lpmClass
@@ -214,7 +214,7 @@ object SystemServerHooks {
 
         val lmsClass = loadClassOrNull(
             classLoader,
-            "com.android.server.location.LocationManagerService"
+            "com.android.server.location.LocationManagerService",
         )
         if (lmsClass != null) {
             safeDeclaredMethods(lmsClass)
@@ -246,7 +246,7 @@ object SystemServerHooks {
     fun rebuildTrackedRegistrations(
         lpmInstances: List<*>?,
         classLoader: ClassLoader,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         if (lpmInstances.isNullOrEmpty()) return
         frameworkClassLoader = classLoader
@@ -270,7 +270,7 @@ object SystemServerHooks {
                     classLoader = classLoader,
                     providerName = providerName,
                     lastDeliveredMs = now,
-                    initialPushScheduled = true
+                    initialPushScheduled = true,
                 )
                 rebuiltCount++
             }
@@ -278,7 +278,7 @@ object SystemServerHooks {
         logger(
             Log.INFO,
             TAG,
-            "Rebuilt tracked registrations after hot reload: lpms=$lpmCount, registrations=$rebuiltCount"
+            "Rebuilt tracked registrations after hot reload: lpms=$lpmCount, registrations=$rebuiltCount",
         )
     }
 
@@ -378,7 +378,7 @@ object SystemServerHooks {
         prevLng: Double,
         targetLat: Double,
         targetLng: Double,
-        speedMps: Float
+        speedMps: Float,
     ): Boolean {
         if (!hasDeliveredOnce || !prevLat.isFinite() || !prevLng.isFinite()) {
             return true
@@ -444,7 +444,7 @@ object SystemServerHooks {
                 prevLng = tracked.lastAppliedLng,
                 targetLat = targetCoord.latitude,
                 targetLng = targetCoord.longitude,
-                speedMps = cfg.speed
+                speedMps = cfg.speed,
             )
             if (needsReset || now - tracked.lastDeliveredMs >= FIX_STALE_THRESHOLD_MS) {
                 anyCandidate = true
@@ -517,7 +517,7 @@ object SystemServerHooks {
         lpm: Any,
         cfg: HookConfigSnapshot,
         fallbackCl: ClassLoader,
-        targetSingleReg: Any?
+        targetSingleReg: Any?,
     ) {
         val providerName = extractProviderName(lpm)
         val lpmCl = lpm.javaClass.classLoader ?: fallbackCl
@@ -533,7 +533,7 @@ object SystemServerHooks {
                         reg = reg,
                         lpmClassLoader = lpmCl,
                         providerName = providerName,
-                        cfg = cfg
+                        cfg = cfg,
                     )
                 }
                 runCatching {
@@ -544,8 +544,8 @@ object SystemServerHooks {
                 return
             }
 
-            // OEM ROM fallback: only execute if a real mMultiplexerLock/mLock is found,
-            // performing both acceptLocationChange and executeOperation inside the same lock.
+            // OEM ROM 回退：必须拿到真实 mMultiplexerLock/mLock 才执行，
+            // 且 acceptLocationChange 与 executeOperation 必须处于同一把锁内。
             val lockObj = resolveLpmLock(lpm) ?: return
             val regField = findFieldInHierarchy(lpm.javaClass, "mRegistrations")
             synchronized(lockObj) {
@@ -570,12 +570,12 @@ object SystemServerHooks {
                         reg = reg,
                         lpmClassLoader = lpmCl,
                         providerName = providerName,
-                        cfg = cfg
+                        cfg = cfg,
                     ) ?: continue
                     val execMethod = findMethodInHierarchy(
                         reg.javaClass,
                         "executeOperation",
-                        op.javaClass
+                        op.javaClass,
                     ) ?: findMethodByArityFallback(reg.javaClass, "executeOperation", 1)
                     runCatching { execMethod?.invoke(reg, op) }
                 }
@@ -589,7 +589,7 @@ object SystemServerHooks {
         reg: Any,
         lpmClassLoader: ClassLoader,
         providerName: String?,
-        cfg: HookConfigSnapshot
+        cfg: HookConfigSnapshot,
     ): Any? {
         if (reg.javaClass.simpleName == "GetCurrentLocationListenerRegistration") return null
         if (isInProcessSystemServerRegistration(reg)) return null
@@ -603,7 +603,7 @@ object SystemServerHooks {
                 classLoader = lpmClassLoader,
                 providerName = providerName,
                 lastDeliveredMs = 0L,
-                initialPushScheduled = true
+                initialPushScheduled = true,
             ).also { trackedRegistrations[reg] = it }
         }
 
@@ -615,7 +615,7 @@ object SystemServerHooks {
             prevLng = tracked.lastAppliedLng,
             targetLat = targetCoord.latitude,
             targetLng = targetCoord.longitude,
-            speedMps = cfg.speed
+            speedMps = cfg.speed,
         )
         if (!needsReset && now - tracked.lastDeliveredMs < FIX_STALE_THRESHOLD_MS) {
             return null
@@ -633,13 +633,13 @@ object SystemServerHooks {
             config = cfg,
             packageName = callerPkg,
             originalResult = null,
-            fallbackProvider = providerName ?: tracked.providerName
+            fallbackProvider = providerName ?: tracked.providerName,
         ) ?: return null
 
         val acceptMethod = findMethodInHierarchy(
             reg.javaClass,
             "acceptLocationChange",
-            spoofedResult.javaClass
+            spoofedResult.javaClass,
         ) ?: findMethodByArityFallback(reg.javaClass, "acceptLocationChange", 1)
             ?: return null
 
@@ -658,7 +658,7 @@ object SystemServerHooks {
             val setter = findMethodInHierarchy(
                 registration.javaClass,
                 "setLastDeliveredLocation",
-                Location::class.java
+                Location::class.java,
             ) ?: findMethodByArityFallback(registration.javaClass, "setLastDeliveredLocation", 1)
             if (setter != null) {
                 setter.invoke(registration, null)
@@ -691,7 +691,7 @@ object SystemServerHooks {
         registration: Any,
         classLoader: ClassLoader,
         providerName: String?,
-        configState: HookConfigState
+        configState: HookConfigState,
     ) {
         recordTransportMapping(registration)
         if (registration.javaClass.simpleName == "GetCurrentLocationListenerRegistration") {
@@ -705,7 +705,7 @@ object SystemServerHooks {
             trackedRegistrations[registration] ?: TrackedRegistration(
                 classLoader = classLoader,
                 providerName = providerName,
-                lastDeliveredMs = 0L
+                lastDeliveredMs = 0L,
             ).also { trackedRegistrations[registration] = it }
         }
 
@@ -732,12 +732,12 @@ object SystemServerHooks {
                         lpm = outerLpm,
                         cfg = latestCfg,
                         fallbackCl = classLoader,
-                        targetSingleReg = regObj
+                        targetSingleReg = regObj,
                     )
                 } catch (t: Throwable) {
                     runCatching { Log.e(TAG, "Initial fix push failed", t) }
                 }
-            }, INITIAL_PUSH_DELAY_MS)
+            }, INITIAL_PUSH_DELAY_MS,)
         }
     }
 
@@ -746,11 +746,11 @@ object SystemServerHooks {
         configState: HookConfigState,
         specs: MutableList<HookSpec>,
         metrics: SubsystemMetrics,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         val lpmClass = loadClassOrNull(
             classLoader,
-            "com.android.server.location.provider.LocationProviderManager"
+            "com.android.server.location.provider.LocationProviderManager",
         )
         if (lpmClass == null) {
             metrics.skipped++
@@ -758,7 +758,7 @@ object SystemServerHooks {
             return
         }
 
-        // 0. LocationProviderManager constructors -> capture every live LPM instance
+        // 捕获 LocationProviderManager 构造函数：拿到所有活跃 LPM 实例
         val ctors = safeDeclaredConstructors(lpmClass)
         if (ctors.isEmpty()) metrics.skipped++
         ctors.forEach { ctor ->
@@ -766,11 +766,11 @@ object SystemServerHooks {
                 val result = chain.proceed()
                 chain.thisObject?.let { seenLpms.add(it) }
                 result
-            }))
+            },),)
             metrics.installed++
         }
 
-        // 1. LocationProviderManager.getLastLocation(...)
+        // Hook LocationProviderManager.getLastLocation
         val getLastMethods = safeDeclaredMethods(lpmClass)
             .filter {
                 it.name == "getLastLocation" &&
@@ -792,11 +792,11 @@ object SystemServerHooks {
                     return@Hooker spoofed
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
 
-        // 2. LocationProviderManager.getCurrentLocation(...)
+        // Hook LocationProviderManager.getCurrentLocation
         val getCurrentMethods = safeDeclaredMethods(lpmClass)
             .filter { it.name == "getCurrentLocation" && !Modifier.isAbstract(it.modifiers) }
         if (getCurrentMethods.isEmpty()) metrics.skipped++
@@ -817,18 +817,18 @@ object SystemServerHooks {
                         callerPkg = callerPkg,
                         providerName = providerName,
                         methodLabel = "LPM.getCurrentLocation",
-                        logger = logger
+                        logger = logger,
                     )
                     if (res.handled) {
                         return@Hooker res.value
                     }
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
 
-        // 3. LocationProviderManager.onReportLocation(LocationResult)
+        // Hook LocationProviderManager.onReportLocation
         val onReportMethods = safeDeclaredMethods(lpmClass)
             .filter { it.name == "onReportLocation" && !Modifier.isAbstract(it.modifiers) }
         if (onReportMethods.isEmpty()) metrics.skipped++
@@ -858,7 +858,7 @@ object SystemServerHooks {
                                     config = cfg,
                                     packageName = overridePkg,
                                     originalResult = arg,
-                                    fallbackProvider = providerName
+                                    fallbackProvider = providerName,
                                 )
                                 if (spoofed != null) {
                                     args[i] = spoofed
@@ -877,25 +877,25 @@ object SystemServerHooks {
                                 "LPM.onReportLocation",
                                 providerName,
                                 coord.latitude,
-                                coord.longitude
+                                coord.longitude,
                             )
                             return@Hooker chain.proceed(args)
                         }
                     }
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
 
-        // 4. ListenerMultiplexer.putRegistration fallback -> captures all LPM registrations even if OEM subclasses don't override onRegister()
+        // ListenerMultiplexer.putRegistration 兜底：即使 OEM 子类未覆写 onRegister() 也能捕获全部注册
         val multiplexerClass = loadClassOrNull(
             classLoader,
-            "com.android.server.location.listeners.ListenerMultiplexer"
+            "com.android.server.location.listeners.ListenerMultiplexer",
         )
         val regBaseClass = loadClassOrNull(
             classLoader,
-            "com.android.server.location.provider.LocationProviderManager\$Registration"
+            "com.android.server.location.provider.LocationProviderManager\$Registration",
         )
         if (multiplexerClass != null) {
             val putMethods = safeDeclaredMethods(multiplexerClass)
@@ -911,20 +911,20 @@ object SystemServerHooks {
                     val providerName = extractProviderName(thisObj)
                     trackRegistrationAndMaybeScheduleFirstFix(reg, classLoader, providerName, configState)
                     result
-                }))
+                },),)
                 metrics.installed++
             }
         } else {
             metrics.skipped++
         }
 
-        // 5. LocationProviderManager$Registration and subclasses
+        // LocationProviderManager$Registration 及其子类
         val regClassNames = listOf(
             "com.android.server.location.provider.LocationProviderManager\$Registration",
             "com.android.server.location.provider.LocationProviderManager\$LocationRegistration",
             "com.android.server.location.provider.LocationProviderManager\$LocationListenerRegistration",
             "com.android.server.location.provider.LocationProviderManager\$LocationPendingIntentRegistration",
-            "com.android.server.location.provider.LocationProviderManager\$GetCurrentLocationListenerRegistration"
+            "com.android.server.location.provider.LocationProviderManager\$GetCurrentLocationListenerRegistration",
         )
 
         val hookedMethods = HashSet<Method>()
@@ -935,7 +935,7 @@ object SystemServerHooks {
                 continue
             }
 
-            // 5a. Delivery hooks
+            // 分发回调拦截
             val regDeclaredMethods = safeDeclaredMethods(regClass)
             val deliveryCandidates = regDeclaredMethods.filter { m ->
                 !Modifier.isAbstract(m.modifiers) &&
@@ -981,7 +981,7 @@ object SystemServerHooks {
                         val argClassName = arg.javaClass.name
                         if (argClassName == "android.location.LocationResult") {
                             val spoofedResult = LocationSynthesizer.createLocationResult(
-                                classLoader, cfg, callerPkg, arg
+                                classLoader, cfg, callerPkg, arg,
                             )
                             if (spoofedResult != null) {
                                 args[i] = spoofedResult
@@ -1009,17 +1009,17 @@ object SystemServerHooks {
                             "Reg.${method.name}",
                             providerForLog ?: extractProviderName(extractOuterLpm(registration)),
                             coord.latitude,
-                            coord.longitude
+                            coord.longitude,
                         )
                         chain.proceed(args)
                     } else {
                         chain.proceed()
                     }
-                }))
+                },),)
                 metrics.installed++
             }
 
-            // 5b. Lifecycle hooks (onRegister / onUnregister)
+            // 生命周期拦截（onRegister / onUnregister）
             val lifecycleCandidates = regDeclaredMethods.filter { m ->
                 !Modifier.isAbstract(m.modifiers) && (m.name == "onRegister" || m.name == "onUnregister")
             }
@@ -1036,24 +1036,24 @@ object SystemServerHooks {
                         val providerName = extractProviderName(outerLpm)
                         trackRegistrationAndMaybeScheduleFirstFix(registration, classLoader, providerName, configState)
                         result
-                    }))
+                    },),)
                 } else {
                     specs.add(HookSpec(hookIdFor(method), method, XposedInterface.Hooker { chain ->
                         chain.thisObject?.let { reg ->
                             trackedRegistrations.remove(reg)
                         }
                         chain.proceed()
-                    }))
+                    },),)
                 }
                 metrics.installed++
             }
         }
 
-        // 6. LocationTransport.deliverOnLocationChanged (final outbound gate before leaving system_server)
+        // LocationTransport.deliverOnLocationChanged：离开 system_server 前的最后一道出口
         val transportClassNames = listOf(
             "com.android.server.location.provider.LocationProviderManager\$LocationListenerTransport",
             "com.android.server.location.provider.LocationProviderManager\$LocationPendingIntentTransport",
-            "com.android.server.location.provider.LocationProviderManager\$GetCurrentLocationTransport"
+            "com.android.server.location.provider.LocationProviderManager\$GetCurrentLocationTransport",
         )
         for (clsName in transportClassNames) {
             val transportClass = loadClassOrNull(classLoader, clsName)
@@ -1091,7 +1091,7 @@ object SystemServerHooks {
                                 config = cfg,
                                 packageName = callerPkg,
                                 originalResult = arg,
-                                fallbackProvider = providerName
+                                fallbackProvider = providerName,
                             )
                             if (spoofed != null) {
                                 args[i] = spoofed
@@ -1116,13 +1116,13 @@ object SystemServerHooks {
                             "Transport.deliverOnLocationChanged",
                             providerName,
                             coord.latitude,
-                            coord.longitude
+                            coord.longitude,
                         )
                         chain.proceed(args)
                     } else {
                         chain.proceed()
                     }
-                }))
+                },),)
                 metrics.installed++
             }
         }
@@ -1149,7 +1149,7 @@ object SystemServerHooks {
         callerPkg: String?,
         providerName: String?,
         methodLabel: String,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ): ShortCircuitResult {
         if (!HookReturnGuards.isGetCurrentLocationSupportedReturnType(returnType)) {
             return ShortCircuitResult(handled = false, value = null)
@@ -1171,7 +1171,7 @@ object SystemServerHooks {
             methodLabel,
             spoofedLocation.provider,
             spoofedLocation.latitude,
-            spoofedLocation.longitude
+            spoofedLocation.longitude,
         )
         handler.post {
             try {
@@ -1215,7 +1215,7 @@ object SystemServerHooks {
         configState: HookConfigState,
         specs: MutableList<HookSpec>,
         metrics: SubsystemMetrics,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         val lmsClass = loadClassOrNull(classLoader, "com.android.server.location.LocationManagerService")
         if (lmsClass == null) {
@@ -1246,7 +1246,7 @@ object SystemServerHooks {
                     return@Hooker spoofed
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
 
@@ -1270,14 +1270,14 @@ object SystemServerHooks {
                         callerPkg = callerPkg,
                         providerName = providerArg,
                         methodLabel = "LMS.getCurrentLocation",
-                        logger = logger
+                        logger = logger,
                     )
                     if (res.handled) {
                         return@Hooker res.value
                     }
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
     }
@@ -1287,14 +1287,14 @@ object SystemServerHooks {
         configState: HookConfigState,
         specs: MutableList<HookSpec>,
         metrics: SubsystemMetrics,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         val hookedMethods = HashSet<Method>()
 
         val gnssProviderClasses = listOf(
             "com.android.server.location.gnss.GnssNmeaProvider",
             "com.android.server.location.gnss.GnssStatusProvider",
-            "com.android.server.location.gnss.GnssMeasurementsProvider"
+            "com.android.server.location.gnss.GnssMeasurementsProvider",
         )
 
         for (clsName in gnssProviderClasses) {
@@ -1321,14 +1321,14 @@ object SystemServerHooks {
                         }
                     }
                     chain.proceed()
-                }))
+                },),)
                 metrics.installed++
             }
         }
 
         val multiplexerClasses = gnssProviderClasses + listOf(
             "com.android.server.location.gnss.GnssListenerMultiplexer",
-            "com.android.server.location.listeners.ListenerMultiplexer"
+            "com.android.server.location.listeners.ListenerMultiplexer",
         )
         for (clsName in multiplexerClasses) {
             val clazz = loadClassOrNull(classLoader, clsName)
@@ -1376,7 +1376,7 @@ object SystemServerHooks {
                             }
                         }
                         if (wrapped) chain.proceed(args) else chain.proceed()
-                    }))
+                    },),)
                     metrics.installed++
                 }
         }
@@ -1387,7 +1387,7 @@ object SystemServerHooks {
         configState: HookConfigState,
         specs: MutableList<HookSpec>,
         metrics: SubsystemMetrics,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         val trClass = loadClassOrNull(classLoader, "com.android.server.TelephonyRegistry")
         if (trClass == null) {
@@ -1397,7 +1397,7 @@ object SystemServerHooks {
         }
         val accessCheckNames = setOf(
             "checkFineLocationAccess",
-            "checkCoarseLocationAccess"
+            "checkCoarseLocationAccess",
         )
         val methods = safeDeclaredMethods(trClass)
             .filter { !Modifier.isAbstract(it.modifiers) && it.name in accessCheckNames }
@@ -1417,7 +1417,7 @@ object SystemServerHooks {
                     }
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
     }
@@ -1428,14 +1428,14 @@ object SystemServerHooks {
         specs: MutableList<HookSpec>,
         metrics: SubsystemMetrics,
         dynamicInstaller: ((List<HookSpec>) -> Unit)?,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         val seenWifiMethods = HashSet<Method>()
 
-        // 1. Direct lookup on system_server classLoader
+        // 优先直接在 system_server 的 ClassLoader 查找
         collectWifiSpecsFromClassLoader(classLoader, configState, specs, metrics, seenWifiMethods, logger)
 
-        // 2. Already-running / hot-reload fallback via ServiceManager.getService("wifi")
+        // 运行中/热重载兜底：通过 ServiceManager.getService("wifi") 拿运行实例
         val runningWifiService = fetchRunningWifiService()
         if (runningWifiService != null) {
             val runningClass = runningWifiService.javaClass
@@ -1448,7 +1448,7 @@ object SystemServerHooks {
             }
         }
 
-        // 3. Dynamic Android 11-17 APEX ClassLoader hook via SystemServiceManager
+        // 动态 Hook Android 11-17 APEX 独立 ClassLoader（经 SystemServiceManager）
         if (dynamicInstaller != null) {
             val ssmClass = loadClassOrNull(classLoader, "com.android.server.SystemServiceManager")
             if (ssmClass != null) {
@@ -1496,13 +1496,13 @@ object SystemServerHooks {
                                 logger(
                                     Log.INFO,
                                     TAG,
-                                    "Dynamic APEX WifiService hook triggered via ${method.name}($serviceName): installing ${dynamicSpecs.size} hooks"
+                                    "Dynamic APEX WifiService hook triggered via ${method.name}($serviceName): installing ${dynamicSpecs.size} hooks",
                                 )
                                 dynamicInstaller(dynamicSpecs)
                             }
                         }
                         result
-                    }))
+                    },),)
                     metrics.installed++
                 }
             } else {
@@ -1525,11 +1525,11 @@ object SystemServerHooks {
         specs: MutableList<HookSpec>,
         metrics: SubsystemMetrics,
         seenMethods: MutableSet<Method>,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         val wifiClasses = listOf(
             "com.android.server.wifi.WifiServiceImpl",
-            "com.android.server.wifi.BaseWifiService"
+            "com.android.server.wifi.BaseWifiService",
         )
         var foundAny = false
         for (clsName in wifiClasses) {
@@ -1552,7 +1552,7 @@ object SystemServerHooks {
         specs: MutableList<HookSpec>,
         metrics: SubsystemMetrics,
         seenMethods: MutableSet<Method>,
-        logger: (Int, String, String) -> Unit
+        logger: (Int, String, String) -> Unit,
     ) {
         val wifiDeclaredMethods = safeDeclaredMethods(wifiClass)
         val scanMethods = wifiDeclaredMethods
@@ -1575,7 +1575,7 @@ object SystemServerHooks {
                     }
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
 
@@ -1599,13 +1599,13 @@ object SystemServerHooks {
                     }
                 }
                 chain.proceed()
-            }))
+            },),)
             metrics.installed++
         }
     }
 
     private fun createSanitizedWifiInfo(classLoader: ClassLoader?): Any? {
-        // Prefer WifiInfo.Builder (API 31+) to avoid mutating any shared WifiServiceImpl instance
+        // 优先用 WifiInfo.Builder（API 31+）构造，避免修改共享的 WifiServiceImpl 内部实例
         val fromBuilder = runCatching {
             val builderClass = Class.forName("android.net.wifi.WifiInfo\$Builder", false, classLoader ?: javaClass.classLoader)
             val builder = builderClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
@@ -1619,7 +1619,7 @@ object SystemServerHooks {
         }.getOrNull()
         if (fromBuilder != null) return fromBuilder
 
-        // Fallback: default WifiInfo() constructor + reflective setters
+        // 回退：无参 WifiInfo() + 反射 setter
         return runCatching {
             val wifiInfoClass = Class.forName("android.net.wifi.WifiInfo", false, classLoader ?: javaClass.classLoader)
             val ctor = wifiInfoClass.getDeclaredConstructor().apply { isAccessible = true }
@@ -1637,7 +1637,7 @@ object SystemServerHooks {
         }.getOrNull()
     }
 
-    // --- Rate-Limited Diagnostic Logging ---
+    // === 限流诊断日志 ===
 
     private fun logInterceptHit(
         logger: (Int, String, String) -> Unit,
@@ -1645,7 +1645,7 @@ object SystemServerHooks {
         methodLabel: String,
         provider: String?,
         lat: Double,
-        lng: Double
+        lng: Double,
     ) {
         val key = "${pkg.orEmpty()}|$methodLabel"
         val now = SystemClock.elapsedRealtime()
@@ -1656,11 +1656,11 @@ object SystemServerHooks {
         logger(
             Log.INFO,
             TAG,
-            "Hit[$methodLabel]: pkg=$pkg, provider=${provider ?: "default"}, spoofed=(${String.format(Locale.US, "%.6f", lat)}, ${String.format(Locale.US, "%.6f", lng)})"
+            "Hit[$methodLabel]: pkg=$pkg, provider=${provider ?: "default"}, spoofed=(${String.format(Locale.US, "%.6f", lat)}, ${String.format(Locale.US, "%.6f", lng)})",
         )
     }
 
-    // --- Defensive Reflection & Strict Caller Identity Helpers ---
+    // === 防御性反射与调用方身份解析 ===
 
     private val KNOWN_PROVIDERS = setOf("gps", "network", "fused", "passive")
 
@@ -1737,10 +1737,10 @@ object SystemServerHooks {
         serviceInstance: Any?,
         args: List<Any?>,
         cfg: HookConfigSnapshot,
-        knownPkgArgIndex: Int = -1
+        knownPkgArgIndex: Int = -1,
     ): String? {
         var resolvedPkg: String? = null
-        // 1. CallerIdentity argument is authoritative (never spoof in-process system_server callers)
+        // CallerIdentity 参数优先且权威（绝不伪装 system_server 进程内调用方）
         for (arg in args) {
             if (arg != null && arg.javaClass.name.endsWith("CallerIdentity")) {
                 if (isInProcessSystemServerIdentity(arg)) {
@@ -1753,7 +1753,7 @@ object SystemServerHooks {
             }
         }
 
-        // 2. Calling UID + PackageManager.getPackagesForUid(uid)
+        // 其次按 Binder 调用 UID 反查包名
         if (resolvedPkg == null) {
             if (Binder.getCallingPid() == myPidProvider()) {
                 return null
@@ -1770,7 +1770,7 @@ object SystemServerHooks {
             }
         }
 
-        // 3. GMS FusedLocationProvider WorkSource unwrapping
+        // 解析 GMS FusedLocationProvider 的 WorkSource 包裹
         if (resolvedPkg == GMS_PACKAGE) {
             for (arg in args) {
                 if (arg != null && arg.javaClass.name.endsWith("LocationRequest")) {
@@ -1803,16 +1803,16 @@ object SystemServerHooks {
         registry: Any?,
         args: List<Any?>,
         cfg: HookConfigSnapshot,
-        knownPkgArgIndex: Int = -1
+        knownPkgArgIndex: Int = -1,
     ): String? {
-        // 1. Check CallerIdentity argument if present
+        // 优先检查 CallerIdentity 参数
         for (arg in args) {
             if (arg != null && arg.javaClass.name.endsWith("CallerIdentity")) {
                 extractPackageFromCallerIdentity(arg)?.let { return it }
             }
         }
 
-        // 2. Check TelephonyRegistry$Record (callingPackage + callerUid)
+        // 其次检查 TelephonyRegistry$Record（callingPackage + callerUid）
         for (arg in args) {
             if (arg == null) continue
             val pkgField = findFieldInHierarchy(arg.javaClass, "callingPackage")
@@ -1833,7 +1833,7 @@ object SystemServerHooks {
             }
         }
 
-        // 3. Fall back to calling UID verification or known parameter index
+        // 最后回退到 UID 校验或已知参数下标
         return extractPackageNameFromArgs(registry, args, cfg, knownPkgArgIndex)
     }
 
@@ -1884,15 +1884,15 @@ object SystemServerHooks {
     private fun resolveVerifiedPackageFromUidPackages(
         args: List<Any?>,
         uidPackages: Array<String>,
-        cfg: HookConfigSnapshot
+        cfg: HookConfigSnapshot,
     ): String? {
-        // If an explicit String argument exists in uidPackages, return that exact verified package
+        // 若 uidPackages 中存在显式 String 包名参数，返回该已验证包名
         for (arg in args) {
             if (arg is String && arg !in KNOWN_PROVIDERS && arg in uidPackages) {
                 return arg
             }
         }
-        // Only fall back to scanning uidPackages when no explicit verified callingPackage exists
+        // 仅在无显式已验证 callingPackage 时才扫描 uidPackages
         return uidPackages.firstOrNull { cfg.isTarget(it) } ?: uidPackages.firstOrNull()
     }
 
@@ -1911,7 +1911,7 @@ object SystemServerHooks {
         }
 
         var found: Method? = null
-        // Pass 1: exact parameter type match
+        // 第一遍：参数类型精确匹配
         var cur: Class<*>? = clazz
         while (cur != null && cur != Any::class.java && found == null) {
             safeDeclaredMethods(cur).firstOrNull { m ->
@@ -1922,7 +1922,7 @@ object SystemServerHooks {
             }
             cur = cur.superclass
         }
-        // Pass 2: assignable parameter type match (handles subclass instances passed to interface/base param)
+        // 第二遍：可赋值参数类型匹配（处理子类实例传给接口/基类参数）
         if (found == null && paramTypes.isNotEmpty()) {
             cur = clazz
             while (cur != null && cur != Any::class.java && found == null) {

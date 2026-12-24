@@ -17,7 +17,7 @@ object LocationSynthesizer {
         val latJitter: Double,
         val lngJitter: Double,
         val altJitter: Double,
-        val accJitter: Float
+        val accJitter: Float,
     )
 
     private val jitterCache = ConcurrentHashMap<String, JitterOffset>()
@@ -33,7 +33,7 @@ object LocationSynthesizer {
         jitterEnabled: Boolean,
         provider: String,
         packageName: String?,
-        nowMs: Long = elapsedMsProvider()
+        nowMs: Long = elapsedMsProvider(),
     ): JitterOffset {
         if (!jitterEnabled) {
             return JitterOffset(bucket = 0L, latJitter = 0.0, lngJitter = 0.0, altJitter = 0.0, accJitter = 0f)
@@ -48,13 +48,13 @@ object LocationSynthesizer {
             jitterCache.clear()
         }
         val rng = ThreadLocalRandom.current()
-        // ~1.5m realistic GNSS drift cached per 1500ms bucket so consecutive reads remain smooth
+        // ~1.5m 拟真漂移按 1500ms 时间桶缓存，保证连续读取位置平滑
         val fresh = JitterOffset(
             bucket = bucket,
             latJitter = rng.nextDouble(-0.000014, 0.000014),
             lngJitter = rng.nextDouble(-0.000014, 0.000014),
             altJitter = rng.nextDouble(-0.6, 0.6),
-            accJitter = rng.nextFloat() * 3.5f
+            accJitter = rng.nextFloat() * 3.5f,
         )
         jitterCache[cacheKey] = fresh
         return fresh
@@ -69,7 +69,7 @@ object LocationSynthesizer {
         config: HookConfigSnapshot,
         packageName: String?,
         provider: String? = LocationManager.GPS_PROVIDER,
-        template: Location? = null
+        template: Location? = null,
     ): Location {
         val resolvedProvider = when {
             !provider.isNullOrBlank() -> provider
@@ -96,7 +96,7 @@ object LocationSynthesizer {
             accuracy = if (isGnssOrFused) {
                 safeAccuracy.coerceIn(1.5f, 25f) + jitter.accJitter
             } else {
-                // Network provider typically reports broader horizontal accuracy
+                // 网络定位的水平精度误差通常更大
                 (safeAccuracy.coerceIn(8f, 40f) + jitter.accJitter * 2f)
             }
             time = System.currentTimeMillis()
@@ -106,7 +106,7 @@ object LocationSynthesizer {
                 altitude = CoordValidator.sanitizeAlt(safeAlt + jitter.altJitter)
                 verticalAccuracyMeters = (accuracy * 1.4f).coerceAtLeast(2.0f)
 
-                // Only populate speed/bearing when actively moving to avoid stationary fingerprint
+                // 仅在移动时填速度与方向，避免暴露静止指纹特征
                 if (safeSpeed > 0.05f) {
                     speed = safeSpeed
                     bearing = safeBearing
@@ -120,7 +120,7 @@ object LocationSynthesizer {
             }
         }
 
-        // Defensive reflection fallback for hidden setIsFromMockProvider(false) if present
+        // 若 ROM 存在隐藏接口 setIsFromMockProvider(false)，反射兜底清除 Mock 标记
         runCatching {
             val method = Location::class.java.getMethod("setIsFromMockProvider", Boolean::class.javaPrimitiveType)
             method.invoke(loc, false)
@@ -136,7 +136,7 @@ object LocationSynthesizer {
         config: HookConfigSnapshot,
         packageName: String?,
         originalResult: Any?,
-        fallbackProvider: String? = null
+        fallbackProvider: String? = null,
     ): Any? {
         val originalLoc = extractFirstLocation(originalResult)
         val provider = originalLoc?.provider ?: fallbackProvider ?: LocationManager.GPS_PROVIDER
@@ -145,7 +145,7 @@ object LocationSynthesizer {
         return runCatching {
             val lrClass = Class.forName("android.location.LocationResult", false, classLoader)
             val declaredMethods = runCatching { lrClass.declaredMethods.asList() }.getOrDefault(emptyList())
-            // Prefer LocationResult.create(List<Location>)
+            // 优先使用 LocationResult.create(List<Location>)
             val createList = declaredMethods.firstOrNull { m ->
                 m.name == "create" && m.parameterCount == 1 && List::class.java.isAssignableFrom(m.parameterTypes[0])
             }
@@ -153,7 +153,7 @@ object LocationSynthesizer {
                 createList.isAccessible = true
                 return@runCatching createList.invoke(null, listOf(spoofed))
             }
-            // Fallback: LocationResult.create(Location...) or wrap(Location...)
+            // 回退 LocationResult.create(Location...) 或 wrap(Location...)
             val createArray = declaredMethods.firstOrNull { m ->
                 (m.name == "create" || m.name == "wrap") &&
                     m.parameterCount == 1 &&
