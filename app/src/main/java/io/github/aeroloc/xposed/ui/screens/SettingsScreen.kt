@@ -742,14 +742,14 @@ private fun AppearancePage(
         SectionGroup(title = "显示与性能") {
             SwitchPreference(
                 title = "帧率限制",
-                summary = "开启后将地图区域限制为 60 FPS；关闭则不限制帧率",
+                summary = "开启后地图限制为 60 FPS；关闭则跟随屏幕刷新率（腾讯原生地图受 SDK 影响可能仍限 60）",
                 checked = frameRateLimitEnabled,
                 onCheckedChange = { AeroLocRepository.setMapFrameRateLimitEnabled(it) },
                 startAction = { SettingsItemIcon(MiuixIcons.Symbol.ConnectionSpeed) }
             )
             SwitchPreference(
                 title = "背景模糊",
-                summary = "关闭时不显示抽屉、顶栏、底栏与弹窗的背景模糊效果",
+                summary = "关闭时不显示抽屉、顶栏、底栏与弹窗的背景模糊效果；腾讯原生地图不参与模糊背景采样",
                 checked = backgroundBlurEnabled,
                 onCheckedChange = { AeroLocRepository.setBackgroundBlurEnabled(it) },
                 startAction = { SettingsItemIcon(MiuixIcons.Symbol.Layers) }

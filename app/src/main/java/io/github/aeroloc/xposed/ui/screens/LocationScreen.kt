@@ -467,12 +467,25 @@ fun LocationScreen(
         val scrollFadePx = with(density) { SHEET_SCROLL_FADE_HEIGHT.toPx() }
         val scrollContentAlpha = ((sheetHeightPx - middlePx) / scrollFadePx).coerceIn(0f, 1f)
         val mapBackdrop = rememberLayerBackdrop()
+        val useMapBlurBackdrop = backgroundBlurEnabled &&
+            !(tileProvider == TileProvider.TENCENT_STANDARD && tencentMapSdkKey.isNotBlank())
+
+        // Native TextureView maps must render directly to the window instead of an offscreen layer.
+        // Keep mapBackdrop filled with an opaque surface so glass fallbacks still have a valid backdrop.
+        if (!useMapBlurBackdrop && backgroundBlurEnabled) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(mapBackdrop)
+                    .background(MiuixTheme.colorScheme.surface)
+            )
+        }
 
         // Full-bleed map behind the bottom sheet (recorded into mapBackdrop for glass sheet blur)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (backgroundBlurEnabled) Modifier.layerBackdrop(mapBackdrop) else Modifier)
+                .then(if (useMapBlurBackdrop) Modifier.layerBackdrop(mapBackdrop) else Modifier)
         ) {
         if (tileProvider == TileProvider.TENCENT_STANDARD && tencentMapSdkKey.isNotBlank()) {
             TencentMapView(
