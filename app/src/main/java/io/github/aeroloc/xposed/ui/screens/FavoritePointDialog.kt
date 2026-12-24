@@ -23,7 +23,7 @@ internal fun FavoritePointConfirmDialog(
     name: String,
     backdrop: Backdrop?,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
 ) {
     val summary = point?.let {
         String.format(Locale.US, "将保存为「%s」\n%.6f, %.6f", name, it.lat, it.lng)
@@ -33,24 +33,24 @@ internal fun FavoritePointConfirmDialog(
         backdrop = backdrop,
         title = "收藏地图点",
         summary = summary,
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassDialogButton(
                     modifier = Modifier.weight(1f),
-                    onClick = onDismiss
+                    onClick = onDismiss,
                 ) {
                     Text("取消", style = MiuixTheme.textStyles.button)
                 }
                 GlassDialogButton(
                     modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary,
-                    onClick = onConfirm
+                    onClick = onConfirm,
                 ) {
                     Text("收藏", style = MiuixTheme.textStyles.button)
                 }

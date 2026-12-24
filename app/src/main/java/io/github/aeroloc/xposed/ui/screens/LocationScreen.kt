@@ -37,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +62,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.engine.JoystickOverlayService
 import io.github.aeroloc.xposed.engine.RouteSimulator
@@ -81,15 +81,17 @@ import io.github.aeroloc.xposed.ui.components.AeroPrimaryButton
 import io.github.aeroloc.xposed.ui.components.AeroSegmentedTabRow
 import io.github.aeroloc.xposed.ui.components.GlassCard
 import io.github.aeroloc.xposed.ui.components.MapZoomController
-import io.github.aeroloc.xposed.ui.components.TileMapView
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.components.StatusPill
 import io.github.aeroloc.xposed.ui.components.TencentMapView
+import io.github.aeroloc.xposed.ui.components.TileMapView
 import io.github.aeroloc.xposed.ui.theme.AtmosphericTokens
 import io.github.aeroloc.xposed.ui.theme.LocalAeroLocDark
 import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.tabularDisplayStyle
+import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
@@ -105,20 +107,18 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.glassPanel
-import top.yukonga.miuix.kmp.material.GlassDefaults
-import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
-import top.yukonga.miuix.kmp.material.GlassMaterials
-import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddBookmark
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.GameConsole
 import top.yukonga.miuix.kmp.icon.symbol.Location
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.Locale
-import kotlin.math.abs
 
 private val SHEET_COLLAPSED_CONTENT_HEIGHT = 92.dp
 private val SHEET_BASE_CONTENT_HEIGHT = 220.dp
@@ -130,10 +130,10 @@ private const val SHEET_SNAP_VELOCITY_PX_PER_SEC = 650f
 private fun hasLocationPermission(context: Context): Boolean {
     return ContextCompat.checkSelfPermission(
         context,
-        Manifest.permission.ACCESS_FINE_LOCATION
+        Manifest.permission.ACCESS_FINE_LOCATION,
     ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
         context,
-        Manifest.permission.ACCESS_COARSE_LOCATION
+        Manifest.permission.ACCESS_COARSE_LOCATION,
     ) == PackageManager.PERMISSION_GRANTED
 }
 
@@ -147,7 +147,7 @@ private fun formatCardinalCoordinates(lat: Double, lng: Double): String {
 fun LocationScreen(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -156,21 +156,21 @@ fun LocationScreen(
     val isDark = LocalAeroLocDark.current
     val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
 
-    val config by AeroLocRepository.config.collectAsState()
-    val mapFrameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsState()
-    val coordSystem by AeroLocRepository.coordSystem.collectAsState()
-    val tileProvider by AeroLocRepository.tileProvider.collectAsState()
-    val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
-    val amapApiKey by AeroLocRepository.amapApiKey.collectAsState()
-    val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsState()
-    val tencentMapSdkKey by AeroLocRepository.tencentMapSdkKey.collectAsState()
-    val favorites by AeroLocRepository.favorites.collectAsState()
-    val joystickRunning by JoystickOverlayService.isRunning.collectAsState()
-    val joystickError by JoystickOverlayService.serviceError.collectAsState()
-    val routeState by RouteSimulator.state.collectAsState()
+    val config by AeroLocRepository.config.collectAsStateWithLifecycle()
+    val mapFrameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsStateWithLifecycle()
+    val coordSystem by AeroLocRepository.coordSystem.collectAsStateWithLifecycle()
+    val tileProvider by AeroLocRepository.tileProvider.collectAsStateWithLifecycle()
+    val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsStateWithLifecycle()
+    val amapApiKey by AeroLocRepository.amapApiKey.collectAsStateWithLifecycle()
+    val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsStateWithLifecycle()
+    val tencentMapSdkKey by AeroLocRepository.tencentMapSdkKey.collectAsStateWithLifecycle()
+    val favorites by AeroLocRepository.favorites.collectAsStateWithLifecycle()
+    val joystickRunning by JoystickOverlayService.isRunning.collectAsStateWithLifecycle()
+    val joystickError by JoystickOverlayService.serviceError.collectAsStateWithLifecycle()
+    val routeState by RouteSimulator.state.collectAsStateWithLifecycle()
     val isRouteSimulating = routeState.isRunning
 
-    // Reconcile overlay service running state safely on resume
+    // 回到页面时对齐一次悬浮摇杆服务的真实运行状态
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -204,7 +204,7 @@ fun LocationScreen(
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
+        contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         startJoystickService(!granted)
     }
@@ -226,15 +226,15 @@ fun LocationScreen(
                         fix.latitude,
                         fix.longitude,
                         altitude = fix.altitude ?: config.altitude,
-                        forceLocalFlush = true
+                        forceLocalFlush = true,
                     )
                     onShowMessage(
                         String.format(
                             Locale.US,
                             "已定位到真实位置: %.5f, %.5f",
                             fix.latitude,
-                            fix.longitude
-                        )
+                            fix.longitude,
+                        ),
                     )
                 }.onFailure { err ->
                     onShowMessage("获取真实位置失败: ${err.message ?: "未知错误"}")
@@ -244,7 +244,7 @@ fun LocationScreen(
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
@@ -263,7 +263,7 @@ fun LocationScreen(
         } else if (!Settings.canDrawOverlays(context)) {
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:${context.packageName}")
+                Uri.parse("package:${context.packageName}"),
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             onShowMessage("请先授予“显示在其他应用上层”权限")
@@ -284,13 +284,12 @@ fun LocationScreen(
             locationPermissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
             )
         }
     }
 
-    // Display coordinates converted to user's selected CoordSystem
     val displayPt = remember(config.latitude, config.longitude, coordSystem) {
         if (coordSystem == CoordSystem.GCJ02) {
             CoordTransform.wgs84ToGcj02(config.latitude, config.longitude)
@@ -308,7 +307,7 @@ fun LocationScreen(
     var altFocused by remember { mutableStateOf(false) }
     val isEditingCoords = latFocused || lngFocused || altFocused
 
-    // Protect manual coordinate drafts from 500ms live tick overwrites while user is editing
+    // 编辑坐标草稿期间禁止被 500ms 实时定位回写覆盖
     LaunchedEffect(displayPt.lat, displayPt.lng, config.altitude, isEditingCoords) {
         if (!isEditingCoords) {
             latInput = String.format(Locale.US, "%.6f", displayPt.lat)
@@ -317,7 +316,6 @@ fun LocationScreen(
         }
     }
 
-    // Place search state
     var searchQuery by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf<List<PlaceSearchItem>>(emptyList()) }
@@ -327,7 +325,7 @@ fun LocationScreen(
         tileProvider,
         defaultSearchProvider,
         amapApiKey,
-        tencentApiKey
+        tencentApiKey,
     )
 
     val performSearch: () -> Unit = {
@@ -338,7 +336,7 @@ fun LocationScreen(
                     tileProvider,
                     defaultSearchProvider,
                     amapApiKey,
-                    tencentApiKey
+                    tencentApiKey,
                 )
                 val result = PlaceSearcher.search(
                     query = searchQuery,
@@ -346,7 +344,7 @@ fun LocationScreen(
                     amapKey = amapApiKey,
                     tencentKey = tencentApiKey,
                     nearLat = config.latitude,
-                    nearLng = config.longitude
+                    nearLng = config.longitude,
                 )
                 searching = false
                 when (result) {
@@ -368,7 +366,6 @@ fun LocationScreen(
         }
     }
 
-    // Persistent Add Favorite Dialog state
     var showFavDialog by rememberSaveable { mutableStateOf(false) }
     var favNameDraft by remember { mutableStateOf("") }
     var editFavId by remember { mutableStateOf<String?>(null) }
@@ -388,7 +385,7 @@ fun LocationScreen(
     }
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     ) {
         val density = LocalDensity.current
         val mapTopInset = contentPadding.calculateTopPadding()
@@ -418,8 +415,8 @@ fun LocationScreen(
                     animationSpec = spring(
                         dampingRatio = 0.86f,
                         stiffness = 380f,
-                        visibilityThreshold = 0.5f
-                    )
+                        visibilityThreshold = 0.5f,
+                    ),
                 ) { value, _ ->
                     sheetHeightPx = value.coerceIn(collapsedPx, expandedPx)
                 }
@@ -450,9 +447,9 @@ fun LocationScreen(
                     }
                     else -> snapPoints.minByOrNull { abs(it - current) } ?: collapsedPx
                 }
-                // Sheet height moves opposite to the vertical drag delta.
+                // 抽屉高度与垂直拖动位移方向相反
                 animateSheetTo(target, -velocity)
-            }
+            },
         )
         val sheetHeightDp = with(density) { sheetHeightPx.toDp() }
         val navInsetPx = with(density) { navInset.toPx() }
@@ -468,11 +465,11 @@ fun LocationScreen(
         val scrollContentAlpha = ((sheetHeightPx - middlePx) / scrollFadePx).coerceIn(0f, 1f)
         val mapBackdrop = rememberLayerBackdrop()
 
-        // Full-bleed map behind the bottom sheet (recorded into mapBackdrop for glass sheet blur)
+        // 地图层写入 mapBackdrop 供底部毛玻璃抽屉与按钮采样
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (backgroundBlurEnabled) Modifier.layerBackdrop(mapBackdrop) else Modifier)
+                .then(if (backgroundBlurEnabled) Modifier.layerBackdrop(mapBackdrop) else Modifier),
         ) {
         if (tileProvider == TileProvider.TENCENT_STANDARD && tencentMapSdkKey.isNotBlank()) {
             TencentMapView(
@@ -490,7 +487,7 @@ fun LocationScreen(
                     }
                 },
                 zoomController = mapZoomController,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             TileMapView(
@@ -509,7 +506,7 @@ fun LocationScreen(
                 zoomController = mapZoomController,
                 overlayTopPadding = mapTopInset,
                 bottomInset = sheetHeightDp,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
@@ -517,18 +514,17 @@ fun LocationScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = mapTopInset + 12.dp, start = 16.dp, end = 16.dp)
+                    .padding(top = mapTopInset + 12.dp, start = 16.dp, end = 16.dp),
             ) {
                 StatusPill(
                     text = "轨迹模拟中 · 定位页地图与坐标设置已锁定",
-                    dotColor = AtmosphericTokens.statusWarning(isDark)
+                    dotColor = AtmosphericTokens.statusWarning(isDark),
                 )
             }
         }
 
         }
 
-        // Draggable glass bottom sheet: search in the middle, functions below
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -543,37 +539,36 @@ fun LocationScreen(
                     shading = false,
                     fallback = Modifier
                         .clip(RoundedCornerShape(28.dp))
-                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                )
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                ),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(fixedHeaderHeightDp)
-                        .clipToBounds()
+                        .clipToBounds(),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(28.dp)
                             .then(sheetDragModifier),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) {
                         Box(
                             modifier = Modifier
                                 .width(40.dp)
                                 .height(4.dp)
                                 .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.outline)
+                                .background(MiuixTheme.colorScheme.outline),
                         )
                     }
 
-                    // Search bar row (part of the draggable sheet header area)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -581,24 +576,24 @@ fun LocationScreen(
                             .then(sheetDragModifier)
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AeroGlassTextField(
                             modifier = Modifier.weight(1f),
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            label = "查找地点 (${activeSearchSource.label})"
+                            label = "查找地点 (${activeSearchSource.label})",
                         )
                         val canSearch = !searching && searchQuery.isNotBlank()
                         GlassIconButton(
                             onClick = { if (canSearch) performSearch() },
                             backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
-                            size = 48.dp
+                            size = 48.dp,
                         ) {
                             if (searching) {
                                 InfiniteProgressIndicator(
                                     color = MiuixTheme.colorScheme.primary,
-                                    size = 20.dp
+                                    size = 20.dp,
                                 )
                             } else {
                                 Icon(
@@ -609,7 +604,7 @@ fun LocationScreen(
                                         MiuixTheme.colorScheme.primary
                                     } else {
                                         MiuixTheme.colorScheme.onSurfaceVariantActions
-                                    }
+                                    },
                                 )
                             }
                         }
@@ -617,14 +612,13 @@ fun LocationScreen(
 
                     Spacer(Modifier.height(8.dp))
 
-                    // Fixed quick function grid
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(76.dp)
                             .then(sheetDragModifier)
                             .padding(horizontal = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         QuickActionItem(
                             label = if (joystickRunning) "关闭摇杆" else "悬浮摇杆",
@@ -633,7 +627,7 @@ fun LocationScreen(
                             backdrop = mapBackdrop.takeIf { backgroundBlurEnabled },
                             active = joystickRunning,
                             onClick = toggleJoystick,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         QuickActionItem(
                             label = "收藏当前点",
@@ -644,7 +638,7 @@ fun LocationScreen(
                                 favNameDraft = ""
                                 showFavDialog = true
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         QuickActionItem(
                             label = if (locatingReal) "定位中…" else "真实位置",
@@ -654,13 +648,12 @@ fun LocationScreen(
                             loading = locatingReal,
                             enabled = !isRouteSimulating,
                             onClick = requestRealLocate,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
                     Spacer(Modifier.height(4.dp))
 
-                    // Fixed virtual-location master switch
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -668,11 +661,11 @@ fun LocationScreen(
                             .then(sheetDragModifier)
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             StatusPill(
                                 text = if (config.enabled) "虚拟定位运行中" else "待机",
@@ -680,12 +673,12 @@ fun LocationScreen(
                                     AtmosphericTokens.statusSuccess(isDark)
                                 } else {
                                     AtmosphericTokens.statusNeutral(isDark)
-                                }
+                                },
                             )
                             Text(
                                 text = "${config.targetPackages.size} 个目标应用",
                                 style = tabularCompactStyle(),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                         }
                         Switch(
@@ -693,7 +686,7 @@ fun LocationScreen(
                             onCheckedChange = { enabled ->
                                 AeroLocRepository.updateConfig { it.copy(enabled = enabled) }
                                 onShowMessage(if (enabled) "虚拟定位总开关已开启" else "虚拟定位总开关已关闭")
-                            }
+                            },
                         )
                     }
 
@@ -705,14 +698,14 @@ fun LocationScreen(
                             .then(sheetDragModifier)
                             .graphicsLayer { alpha = coordsFadeProgress },
                         glass = true,
-                        contentPadding = 16.dp
+                        contentPadding = 16.dp,
                     ) {
                         Text(
                             text = formatCardinalCoordinates(displayPt.lat, displayPt.lng),
                             style = tabularDisplayStyle(),
                             color = MiuixTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -721,10 +714,10 @@ fun LocationScreen(
                                 "海拔 %.1fm · 精度 %.1fm · %s",
                                 config.altitude,
                                 config.accuracy,
-                                coordSystem.label
+                                coordSystem.label,
                             ),
                             style = tabularCompactStyle(),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                     Spacer(Modifier.height(12.dp))
@@ -738,7 +731,7 @@ fun LocationScreen(
                             .graphicsLayer { alpha = scrollContentAlpha }
                             .verticalScroll(sheetScrollState)
                             .padding(bottom = navInset + 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (searchResults.isNotEmpty()) {
                             GlassCard(
@@ -746,7 +739,7 @@ fun LocationScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp),
                                 glass = true,
-                                contentPadding = 6.dp
+                                contentPadding = 6.dp,
                             ) {
                                 searchResults.take(4).forEachIndexed { idx, result ->
                                     Row(
@@ -758,19 +751,19 @@ fun LocationScreen(
                                                 AeroLocRepository.updateLiveCoordinates(
                                                     result.lat,
                                                     result.lng,
-                                                    forceLocalFlush = true
+                                                    forceLocalFlush = true,
                                                 )
                                                 searchResults = emptyList()
                                                 onShowMessage("已定位至: ${result.displayName.take(24)}")
                                             }
                                             .padding(vertical = 10.dp, horizontal = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
                                             imageVector = MiuixIcons.Symbol.Location.toImageVector(),
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
-                                            tint = MiuixTheme.colorScheme.primary
+                                            tint = MiuixTheme.colorScheme.primary,
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Text(
@@ -778,19 +771,18 @@ fun LocationScreen(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurface
+                                            color = MiuixTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }
                             }
                         }
 
-                        // Favorite Locations List
                         SectionGroup(title = "收藏地点 (${favorites.size})", glass = true) {
                             if (favorites.isEmpty()) {
                                 AeroListItem(
                                     title = "暂无收藏地点",
-                                    summary = "点击上方“收藏当前点”按钮保存常用位置"
+                                    summary = "点击上方“收藏当前点”按钮保存常用位置",
                                 )
                             } else {
                                 favorites.forEachIndexed { idx, fav ->
@@ -808,7 +800,7 @@ fun LocationScreen(
                                                     fav.latitude,
                                                     fav.longitude,
                                                     fav.altitude,
-                                                    forceLocalFlush = true
+                                                    forceLocalFlush = true,
                                                 )
                                                 onShowMessage("已切换至 ${fav.name}")
                                             }
@@ -830,34 +822,33 @@ fun LocationScreen(
                                                     favDisplayPt.lat,
                                                     favDisplayPt.lng,
                                                     fav.altitude,
-                                                    coordSystem.label
+                                                    coordSystem.label,
                                                 ),
                                                 style = tabularCompactStyle(),
-                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                             )
                                         },
                                         trailing = {
                                             IconButton(
-                                                onClick = { AeroLocRepository.removeFavorite(fav.id) }
+                                                onClick = { AeroLocRepository.removeFavorite(fav.id) },
                                             ) {
                                                 Icon(
                                                     imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                                                     contentDescription = "删除收藏",
                                                     modifier = Modifier.size(20.dp),
-                                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions
+                                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                                 )
                                             }
-                                        }
+                                        },
                                     )
                                 }
                             }
                         }
 
-                        // Manual Coordinate Input + WGS-84 / GCJ-02 Toggle (2+1 layout)
                         SectionGroup(
                             title = "手动精确坐标",
                             footer = "系统底层始终以 WGS-84 注入；选择 GCJ-02 模式时界面自动完成火星坐标互转。",
-                            glass = true
+                            glass = true,
                         ) {
                             AeroSegmentedTabRow(
                                 tabs = CoordSystem.entries.map { it.label },
@@ -872,17 +863,17 @@ fun LocationScreen(
                                 backdrop = mapBackdrop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                             )
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     AeroGlassTextField(
                                         modifier = Modifier
@@ -891,7 +882,7 @@ fun LocationScreen(
                                         value = latInput,
                                         onValueChange = { latInput = it },
                                         label = "纬度",
-                                        enabled = !isRouteSimulating
+                                        enabled = !isRouteSimulating,
                                     )
                                     AeroGlassTextField(
                                         modifier = Modifier
@@ -900,7 +891,7 @@ fun LocationScreen(
                                         value = lngInput,
                                         onValueChange = { lngInput = it },
                                         label = "经度",
-                                        enabled = !isRouteSimulating
+                                        enabled = !isRouteSimulating,
                                     )
                                 }
                                 AeroGlassTextField(
@@ -910,7 +901,7 @@ fun LocationScreen(
                                     value = altInput,
                                     onValueChange = { altInput = it },
                                     label = "海拔 (米)",
-                                    enabled = !isRouteSimulating
+                                    enabled = !isRouteSimulating,
                                 )
                             }
                             AeroPrimaryButton(
@@ -944,10 +935,10 @@ fun LocationScreen(
                                         wgs.lat,
                                         wgs.lng,
                                         parsedAlt,
-                                        forceLocalFlush = true
+                                        forceLocalFlush = true,
                                     )
                                     onShowMessage("已更新目标坐标")
-                                }
+                                },
                             ) {
                                 Text("应用坐标", maxLines = 1)
                             }
@@ -958,7 +949,6 @@ fun LocationScreen(
         }
     }
 
-    // Persistent Glass Dialog for favoriting a long-pressed map point
     FavoritePointConfirmDialog(
         point = pendingFavoritePoint,
         name = pendingFavoriteName,
@@ -971,38 +961,37 @@ fun LocationScreen(
                     name = pendingFavoriteName,
                     lat = point.lat,
                     lng = point.lng,
-                    alt = config.altitude
+                    alt = config.altitude,
                 )
                 pendingFavoritePoint = null
                 onShowMessage("已收藏为 $pendingFavoriteName")
             }
-        }
+        },
     )
 
-    // Persistent Glass Dialog for adding favorite
     GlassDialog(
         show = showFavDialog,
         backdrop = backdrop.takeIf { backgroundBlurEnabled },
         title = "收藏当前坐标",
         summary = String.format(Locale.US, "%s: %.6f, %.6f", coordSystem.label, displayPt.lat, displayPt.lng),
-        onDismissRequest = { showFavDialog = false }
+        onDismissRequest = { showFavDialog = false },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = favNameDraft,
                 onValueChange = { favNameDraft = it },
-                label = "输入地点名称，例如 公司 / 东京塔"
+                label = "输入地点名称，例如 公司 / 东京塔",
             )
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassDialogButton(
                     modifier = Modifier.weight(1f),
-                    onClick = { showFavDialog = false }
+                    onClick = { showFavDialog = false },
                 ) {
                     Text("取消", style = MiuixTheme.textStyles.button)
                 }
@@ -1014,11 +1003,11 @@ fun LocationScreen(
                             name = favNameDraft.ifBlank { "收藏点" },
                             lat = config.latitude,
                             lng = config.longitude,
-                            alt = config.altitude
+                            alt = config.altitude,
                         )
                         showFavDialog = false
                         onShowMessage("已添加到收藏列表")
-                    }
+                    },
                 ) {
                     Text("保存", style = MiuixTheme.textStyles.button)
                 }
@@ -1026,37 +1015,36 @@ fun LocationScreen(
         }
     }
 
-    // Persistent Glass Dialog for editing an existing favorite
     GlassDialog(
         show = editFavId != null,
         backdrop = backdrop.takeIf { backgroundBlurEnabled },
         title = "编辑收藏地点",
         summary = "${coordSystem.label} 坐标系 · 修改名称、坐标或海拔",
-        onDismissRequest = { editFavId = null }
+        onDismissRequest = { editFavId = null },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = editFavName,
                 onValueChange = { editFavName = it },
-                label = "地点名称"
+                label = "地点名称",
             )
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 AeroGlassTextField(
                     modifier = Modifier.weight(1f),
                     value = editFavLat,
                     onValueChange = { editFavLat = it },
-                    label = "纬度"
+                    label = "纬度",
                 )
                 AeroGlassTextField(
                     modifier = Modifier.weight(1f),
                     value = editFavLng,
                     onValueChange = { editFavLng = it },
-                    label = "经度"
+                    label = "经度",
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -1064,17 +1052,17 @@ fun LocationScreen(
                 modifier = Modifier.fillMaxWidth(),
                 value = editFavAlt,
                 onValueChange = { editFavAlt = it },
-                label = "海拔 (米)"
+                label = "海拔 (米)",
             )
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassDialogButton(
                     modifier = Modifier.weight(1f),
-                    onClick = { editFavId = null }
+                    onClick = { editFavId = null },
                 ) {
                     Text("取消", style = MiuixTheme.textStyles.button)
                 }
@@ -1112,11 +1100,11 @@ fun LocationScreen(
                             name = editFavName,
                             lat = wgs.lat,
                             lng = wgs.lng,
-                            alt = parsedAlt
+                            alt = parsedAlt,
                         )
                         editFavId = null
                         onShowMessage("已更新收藏地点")
-                    }
+                    },
                 ) {
                     Text("保存", style = MiuixTheme.textStyles.button)
                 }
@@ -1135,22 +1123,22 @@ private fun QuickActionItem(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     loading: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
 ) {
     Column(
         modifier = modifier.padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         GlassIconButton(
             onClick = { if (enabled && !loading) onClick() },
             modifier = Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.45f },
             backdrop = backdrop,
-            size = 48.dp
+            size = 48.dp,
         ) {
             if (loading) {
                 InfiniteProgressIndicator(
                     color = accent,
-                    size = 20.dp
+                    size = 20.dp,
                 )
             } else {
                 Icon(
@@ -1163,7 +1151,7 @@ private fun QuickActionItem(
                         accent
                     } else {
                         MiuixTheme.colorScheme.onSurface
-                    }
+                    },
                 )
             }
         }
@@ -1177,7 +1165,7 @@ private fun QuickActionItem(
                 MiuixTheme.colorScheme.onSurfaceVariantSummary
             },
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

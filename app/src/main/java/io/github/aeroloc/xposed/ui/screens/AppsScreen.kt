@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.model.AppOverride
 import io.github.aeroloc.xposed.model.CoordValidator
@@ -62,6 +62,9 @@ import io.github.aeroloc.xposed.ui.components.GroupedCardSegment
 import io.github.aeroloc.xposed.ui.components.SectionGroup
 import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,10 +73,10 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
@@ -89,9 +92,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.io.File
-import java.io.FileOutputStream
-import java.util.Locale
 
 class AppsToolbarActions {
     var enableAll: (() -> Unit)? = null
@@ -105,11 +105,11 @@ fun AppsScreen(
     backdrop: Backdrop,
     scrollBehavior: ScrollBehavior,
     onShowMessage: (String) -> Unit,
-    toolbarActions: AppsToolbarActions
+    toolbarActions: AppsToolbarActions,
 ) {
     val context = LocalContext.current
-    val config by AeroLocRepository.config.collectAsState()
-    val favoriteApps by AeroLocRepository.favoriteApps.collectAsState()
+    val config by AeroLocRepository.config.collectAsStateWithLifecycle()
+    val favoriteApps by AeroLocRepository.favoriteApps.collectAsStateWithLifecycle()
 
     var installedApps by remember {
         mutableStateOf(AeroLocRepository.installedAppsCache.value.orEmpty())
@@ -122,7 +122,6 @@ fun AppsScreen(
     var isRefreshing by rememberSaveable { mutableStateOf(false) }
     val pullToRefreshState = rememberPullToRefreshState()
 
-    // Persistent per-app coordinate override Dialog state
     var overrideDialogVisible by rememberSaveable { mutableStateOf(false) }
     var editingPkg by rememberSaveable { mutableStateOf("") }
     var editingAppName by rememberSaveable { mutableStateOf("") }
@@ -130,18 +129,18 @@ fun AppsScreen(
     var lngDraft by remember { mutableStateOf("") }
     var altDraft by remember { mutableStateOf("") }
 
-    val favorites by AeroLocRepository.favorites.collectAsState()
-    val tileProvider by AeroLocRepository.tileProvider.collectAsState()
-    val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsState()
-    val amapApiKey by AeroLocRepository.amapApiKey.collectAsState()
-    val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsState()
+    val favorites by AeroLocRepository.favorites.collectAsStateWithLifecycle()
+    val tileProvider by AeroLocRepository.tileProvider.collectAsStateWithLifecycle()
+    val defaultSearchProvider by AeroLocRepository.defaultSearchProvider.collectAsStateWithLifecycle()
+    val amapApiKey by AeroLocRepository.amapApiKey.collectAsStateWithLifecycle()
+    val tencentApiKey by AeroLocRepository.tencentApiKey.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
     val activeSearchSource = PlaceSearcher.resolveSource(
         tileProvider,
         defaultSearchProvider,
         amapApiKey,
-        tencentApiKey
+        tencentApiKey,
     )
     var overrideSearchQuery by remember { mutableStateOf("") }
     var overrideSearching by remember { mutableStateOf(false) }
@@ -155,7 +154,7 @@ fun AppsScreen(
                     tileProvider,
                     defaultSearchProvider,
                     amapApiKey,
-                    tencentApiKey
+                    tencentApiKey,
                 )
                 val result = PlaceSearcher.search(
                     query = overrideSearchQuery,
@@ -163,7 +162,7 @@ fun AppsScreen(
                     amapKey = amapApiKey,
                     tencentKey = tencentApiKey,
                     nearLat = config.latitude,
-                    nearLng = config.longitude
+                    nearLng = config.longitude,
                 )
                 overrideSearching = false
                 when (result) {
@@ -180,7 +179,7 @@ fun AppsScreen(
         }
     }
 
-    // First open uses the persisted cache; only explicit refresh rescans installed apps.
+    // 首次进入读取本地缓存；仅手动刷新或下拉刷新才重新扫描应用
     LaunchedEffect(refreshRequest) {
         if (refreshRequest == 0) {
             val cached = AeroLocRepository.installedAppsCache.value
@@ -219,7 +218,7 @@ fun AppsScreen(
             .sortedWith(
                 compareByDescending<InstalledAppInfo> { favoriteApps.contains(it.packageName) }
                     .thenByDescending { config.targetPackages.contains(it.packageName) }
-                    .thenBy { it.appName.lowercase(Locale.getDefault()) }
+                    .thenBy { it.appName.lowercase(Locale.getDefault()) },
             )
     }
 
@@ -237,7 +236,7 @@ fun AppsScreen(
                     current.copy(targetPackages = current.targetPackages + packages)
                 }
                 onShowMessage(
-                    if (newlyEnabled == 0) "当前列表应用已全部开启" else "已开启 $newlyEnabled 个应用"
+                    if (newlyEnabled == 0) "当前列表应用已全部开启" else "已开启 $newlyEnabled 个应用",
                 )
             }
         }
@@ -252,7 +251,7 @@ fun AppsScreen(
                     current.copy(targetPackages = current.targetPackages - packages)
                 }
                 onShowMessage(
-                    if (enabledCount == 0) "当前列表应用已全部关闭" else "已关闭 $enabledCount 个应用"
+                    if (enabledCount == 0) "当前列表应用已全部关闭" else "已关闭 $enabledCount 个应用",
                 )
             }
         }
@@ -275,7 +274,7 @@ fun AppsScreen(
 
     val listContentPadding = PaddingValues(
         top = contentPadding.calculateTopPadding() + 8.dp,
-        bottom = contentPadding.calculateBottomPadding() + 20.dp
+        bottom = contentPadding.calculateBottomPadding() + 20.dp,
     )
 
     PullToRefresh(
@@ -289,53 +288,51 @@ fun AppsScreen(
         pullToRefreshState = pullToRefreshState,
         contentPadding = listContentPadding,
         topAppBarScrollBehavior = scrollBehavior,
-        refreshTexts = emptyList()
+        refreshTexts = emptyList(),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = listContentPadding,
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-        // 1. Search, Refresh & System App Toggle
         item(key = "app_filter") {
             SectionGroup(title = "目标应用分流 (${config.targetPackages.size} 已生效)") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AeroTextField(
                         modifier = Modifier.weight(1f),
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = "搜索应用名称或包名…"
+                        label = "搜索应用名称或包名…",
                     )
                     IconButton(
                         onClick = {
                             isRefreshing = true
                             refreshByUser = true
                             refreshRequest++
-                        }
+                        },
                     ) {
                         Icon(
                             imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                             contentDescription = "刷新应用列表",
                             modifier = Modifier.size(20.dp),
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                         )
                     }
                 }
                 SwitchPreference(
                     title = "显示系统应用",
                     checked = showSystemApps,
-                    onCheckedChange = { showSystemApps = it }
+                    onCheckedChange = { showSystemApps = it },
                 )
             }
             Spacer(Modifier.height(4.dp))
         }
 
-        // 2. Installed Apps List Header
         item(key = "apps_list_header") {
             SmallTitle(text = "已启用 $enabledFilteredCount / ${filteredApps.size} 个应用")
         }
@@ -345,18 +342,18 @@ fun AppsScreen(
                 GroupedCardSegment(
                     isFirst = true,
                     isLast = true,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                 ) {
                     AeroListItem(
                         title = "没有匹配的应用",
-                        titleColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        titleColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
         } else {
             itemsIndexed(
                 items = filteredApps,
-                key = { _, app -> app.packageName }
+                key = { _, app -> app.packageName },
             ) { index, app ->
                 val isTargeted = config.targetPackages.contains(app.packageName)
                 val isFavorite = favoriteApps.contains(app.packageName)
@@ -367,8 +364,8 @@ fun AppsScreen(
                     isLast = index == filteredApps.lastIndex,
                     modifier = Modifier.padding(
                         top = if (index == 0) 4.dp else 0.dp,
-                        bottom = if (index == filteredApps.lastIndex) 8.dp else 0.dp
-                    )
+                        bottom = if (index == filteredApps.lastIndex) 8.dp else 0.dp,
+                    ),
                 ) {
                     AeroListItem(
                         title = app.appName,
@@ -376,7 +373,7 @@ fun AppsScreen(
                         leading = {
                             AppListIcon(
                                 icon = appIcons[app.packageName],
-                                modifier = Modifier.padding(end = 8.dp)
+                                modifier = Modifier.padding(end = 8.dp),
                             )
                         },
                         summaryContent = {
@@ -385,7 +382,7 @@ fun AppsScreen(
                                     text = app.packageName,
                                     style = MiuixTheme.textStyles.body2,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    maxLines = 1
+                                    maxLines = 1,
                                 )
                                 if (override != null) {
                                     Text(
@@ -393,10 +390,10 @@ fun AppsScreen(
                                             Locale.US,
                                             "独立坐标 %.5f, %.5f",
                                             override.latitude,
-                                            override.longitude
+                                            override.longitude,
                                         ),
                                         style = tabularCompactStyle(),
-                                        color = MiuixTheme.colorScheme.primary
+                                        color = MiuixTheme.colorScheme.primary,
                                     )
                                 }
                             }
@@ -411,9 +408,9 @@ fun AppsScreen(
                                                 "已取消收藏 ${app.appName}"
                                             } else {
                                                 "已收藏 ${app.appName}"
-                                            }
+                                            },
                                         )
-                                    }
+                                    },
                                 ) {
                                     Icon(
                                         imageVector = if (isFavorite) {
@@ -427,7 +424,7 @@ fun AppsScreen(
                                             MiuixTheme.colorScheme.primary
                                         } else {
                                             MiuixTheme.colorScheme.onSurfaceVariantActions
-                                        }
+                                        },
                                     )
                                 }
                                 IconButton(
@@ -437,23 +434,23 @@ fun AppsScreen(
                                         latDraft = String.format(
                                             Locale.US,
                                             "%.6f",
-                                            override?.latitude ?: config.latitude
+                                            override?.latitude ?: config.latitude,
                                         )
                                         lngDraft = String.format(
                                             Locale.US,
                                             "%.6f",
-                                            override?.longitude ?: config.longitude
+                                            override?.longitude ?: config.longitude,
                                         )
                                         altDraft = String.format(
                                             Locale.US,
                                             "%.1f",
-                                            override?.altitude ?: config.altitude
+                                            override?.altitude ?: config.altitude,
                                         )
                                         overrideSearchQuery = ""
                                         overrideSearchResults = emptyList()
                                         overrideSearching = false
                                         overrideDialogVisible = true
-                                    }
+                                    },
                                 ) {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.Edit.toImageVector(),
@@ -463,17 +460,17 @@ fun AppsScreen(
                                             MiuixTheme.colorScheme.primary
                                         } else {
                                             MiuixTheme.colorScheme.onSurfaceVariantActions
-                                        }
+                                        },
                                     )
                                 }
                                 Switch(
                                     checked = isTargeted,
                                     onCheckedChange = { checked ->
                                         AeroLocRepository.toggleTargetPackage(app.packageName, checked)
-                                    }
+                                    },
                                 )
                             }
-                        }
+                        },
                     )
                 }
             }
@@ -481,32 +478,31 @@ fun AppsScreen(
         }
     }
 
-    // Persistent Per-App Coordinate Override Glass Dialog
     GlassDialog(
         show = overrideDialogVisible,
         backdrop = backdrop.takeIf { backgroundBlurEnabled },
         title = "独立坐标 · $editingAppName",
         summary = "为 $editingPkg 设定专属 WGS-84 坐标（全部留空或清除则跟随全局坐标）。",
-        onDismissRequest = { overrideDialogVisible = false }
+        onDismissRequest = { overrideDialogVisible = false },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()),
         ) {
             if (favorites.isNotEmpty()) {
                 Text(
                     text = "收藏地点",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     favorites.forEach { fav ->
                         Row(
@@ -522,13 +518,13 @@ fun AppsScreen(
                                     onShowMessage("已选择收藏地点: ${fav.name.take(24)}")
                                 }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = MiuixIcons.Symbol.Favorites.toImageVector(),
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = MiuixTheme.colorScheme.primary
+                                tint = MiuixTheme.colorScheme.primary,
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
@@ -536,7 +532,7 @@ fun AppsScreen(
                                 style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurface,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -548,23 +544,23 @@ fun AppsScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 AeroGlassTextField(
                     modifier = Modifier.weight(1f),
                     value = overrideSearchQuery,
                     onValueChange = { overrideSearchQuery = it },
-                    label = "搜索地点 (${activeSearchSource.label})"
+                    label = "搜索地点 (${activeSearchSource.label})",
                 )
                 GlassIconButton(
                     onClick = { if (canOverrideSearch) performOverrideSearch() },
                     backdrop = backdrop.takeIf { backgroundBlurEnabled },
-                    size = 48.dp
+                    size = 48.dp,
                 ) {
                     if (overrideSearching) {
                         InfiniteProgressIndicator(
                             color = MiuixTheme.colorScheme.primary,
-                            size = 20.dp
+                            size = 20.dp,
                         )
                     } else {
                         Icon(
@@ -575,7 +571,7 @@ fun AppsScreen(
                                 MiuixTheme.colorScheme.primary
                             } else {
                                 MiuixTheme.colorScheme.onSurfaceVariantActions
-                            }
+                            },
                         )
                     }
                 }
@@ -601,13 +597,13 @@ fun AppsScreen(
                                     onShowMessage("已选择地点: ${result.displayName.take(24)}")
                                 }
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = MiuixIcons.Symbol.Search.toImageVector(),
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = MiuixTheme.colorScheme.primary
+                                tint = MiuixTheme.colorScheme.primary,
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
@@ -615,7 +611,7 @@ fun AppsScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurface
+                                color = MiuixTheme.colorScheme.onSurface,
                             )
                         }
                     }
@@ -627,27 +623,27 @@ fun AppsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 value = latDraft,
                 onValueChange = { latDraft = it },
-                label = "纬度 (WGS-84)"
+                label = "纬度 (WGS-84)",
             )
             Spacer(Modifier.height(8.dp))
             AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = lngDraft,
                 onValueChange = { lngDraft = it },
-                label = "经度 (WGS-84)"
+                label = "经度 (WGS-84)",
             )
             Spacer(Modifier.height(8.dp))
             AeroGlassTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = altDraft,
                 onValueChange = { altDraft = it },
-                label = "海拔 (米)"
+                label = "海拔 (米)",
             )
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlassDialogButton(
                     modifier = Modifier.weight(1f),
@@ -662,18 +658,18 @@ fun AppsScreen(
                             onShowMessage("已清除 $editingAppName 的独立坐标")
                         }
                         overrideDialogVisible = false
-                    }
+                    },
                 ) {
                     Text(
                         text = if (config.appOverrides.containsKey(editingPkg)) "清除覆盖" else "取消",
-                        style = MiuixTheme.textStyles.button
+                        style = MiuixTheme.textStyles.button,
                     )
                 }
                 GlassDialogButton(
                     modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary,
                     onClick = {
-                        // All three blank clears override cleanly
+                        // 经纬度与海拔三项均留空时清除独立坐标覆盖
                         if (latDraft.isBlank() && lngDraft.isBlank() && altDraft.isBlank()) {
                             AeroLocRepository.removeAppOverride(editingPkg)
                             overrideDialogVisible = false
@@ -698,7 +694,7 @@ fun AppsScreen(
                         AeroLocRepository.setAppOverride(AppOverride(editingPkg, lat, lng, alt))
                         overrideDialogVisible = false
                         onShowMessage("已保存 $editingAppName 的独立坐标")
-                    }
+                    },
                 ) {
                     Text("保存覆盖", style = MiuixTheme.textStyles.button)
                 }
@@ -789,7 +785,7 @@ private fun scanInstalledApps(
 @Composable
 private fun AppListIcon(
     icon: ImageBitmap?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(10.dp)
     if (icon != null) {
@@ -798,7 +794,7 @@ private fun AppListIcon(
             contentDescription = null,
             modifier = modifier
                 .size(40.dp)
-                .clip(shape)
+                .clip(shape),
         )
     } else {
         Box(
@@ -806,13 +802,13 @@ private fun AppListIcon(
                 .size(40.dp)
                 .clip(shape)
                 .background(MiuixTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = MiuixIcons.Symbol.AppData.toImageVector(),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
     }

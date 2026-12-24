@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,10 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.engine.RouteSimulator
 import io.github.aeroloc.xposed.model.LatLng
@@ -48,6 +48,7 @@ import io.github.aeroloc.xposed.ui.theme.LocalBackgroundBlurEnabled
 import io.github.aeroloc.xposed.ui.theme.tabularCompactStyle
 import io.github.aeroloc.xposed.ui.theme.tabularDisplayStyle
 import io.github.aeroloc.xposed.ui.theme.tabularMonoStyle
+import java.util.Locale
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -65,28 +66,27 @@ import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Undo
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.Locale
 
 @Composable
 fun RouteScreen(
     contentPadding: PaddingValues,
     backdrop: Backdrop,
     scrollBehavior: ScrollBehavior,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
 ) {
     val isDark = LocalAeroLocDark.current
     val backgroundBlurEnabled = LocalBackgroundBlurEnabled.current
 
-    val config by AeroLocRepository.config.collectAsState()
-    val tileProvider by AeroLocRepository.tileProvider.collectAsState()
-    val mapFrameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsState()
-    val waypoints by AeroLocRepository.waypoints.collectAsState()
-    val canUndoWaypoints by AeroLocRepository.canUndoWaypoints.collectAsState()
-    val routeSpeed by AeroLocRepository.routeSpeedMps.collectAsState()
-    val loopMode by AeroLocRepository.loopMode.collectAsState()
-    val routeState by RouteSimulator.state.collectAsState()
-    val joystickOpacity by AeroLocRepository.joystickOpacity.collectAsState()
-    val joystickSize by AeroLocRepository.joystickSizeDp.collectAsState()
+    val config by AeroLocRepository.config.collectAsStateWithLifecycle()
+    val tileProvider by AeroLocRepository.tileProvider.collectAsStateWithLifecycle()
+    val mapFrameRateLimitEnabled by AeroLocRepository.mapFrameRateLimitEnabled.collectAsStateWithLifecycle()
+    val waypoints by AeroLocRepository.waypoints.collectAsStateWithLifecycle()
+    val canUndoWaypoints by AeroLocRepository.canUndoWaypoints.collectAsStateWithLifecycle()
+    val routeSpeed by AeroLocRepository.routeSpeedMps.collectAsStateWithLifecycle()
+    val loopMode by AeroLocRepository.loopMode.collectAsStateWithLifecycle()
+    val routeState by RouteSimulator.state.collectAsStateWithLifecycle()
+    val joystickOpacity by AeroLocRepository.joystickOpacity.collectAsStateWithLifecycle()
+    val joystickSize by AeroLocRepository.joystickSizeDp.collectAsStateWithLifecycle()
 
     val isWaypointsLocked = routeState.isRunning
 
@@ -112,20 +112,19 @@ fun RouteScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             .padding(top = 8.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 1. Route Telemetry Hero Card
         GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
             elevated = true,
-            contentPadding = 16.dp
+            contentPadding = 16.dp,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 StatusPill(
                     text = when {
@@ -137,12 +136,12 @@ fun RouteScreen(
                         routeState.isRunning && !routeState.isPaused -> AtmosphericTokens.statusSuccess(isDark)
                         routeState.isRunning -> AtmosphericTokens.statusWarning(isDark)
                         else -> AtmosphericTokens.statusNeutral(isDark)
-                    }
+                    },
                 )
                 Text(
                     text = String.format(Locale.US, "总长 %.0f m", totalMeters),
                     style = tabularCompactStyle(),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
 
@@ -150,24 +149,24 @@ fun RouteScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
+                verticalAlignment = Alignment.Bottom,
             ) {
                 Column {
                     Text(
                         text = String.format(Locale.US, "%.1f m/s", speedDraft),
                         style = tabularDisplayStyle(),
-                        color = MiuixTheme.colorScheme.onSurface
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = String.format(Locale.US, "%.1f km/h · %s", speedDraft * 3.6f, loopMode.label),
                         style = tabularCompactStyle(),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
                 Text(
                     text = "${(routeState.progress * 100).toInt()}%",
                     style = tabularMonoStyle(),
-                    color = MiuixTheme.colorScheme.primary
+                    color = MiuixTheme.colorScheme.primary,
                 )
             }
 
@@ -177,7 +176,7 @@ fun RouteScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { contentDescription = "轨迹进度" },
-                height = 8.dp
+                height = 8.dp,
             )
 
             if (isWaypointsLocked) {
@@ -185,7 +184,7 @@ fun RouteScreen(
                 Text(
                     text = "轨迹运行中，停止后可编辑航点",
                     style = MiuixTheme.textStyles.footnote1,
-                    color = AtmosphericTokens.statusWarning(isDark)
+                    color = AtmosphericTokens.statusWarning(isDark),
                 )
             }
 
@@ -193,7 +192,7 @@ fun RouteScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 AeroPrimaryButton(
                     modifier = Modifier.weight(1f),
@@ -207,9 +206,9 @@ fun RouteScreen(
                                 wasRunning && !wasPaused -> "已暂停轨迹模拟"
                                 wasRunning && wasPaused -> "继续轨迹模拟"
                                 else -> "开始轨迹模拟"
-                            }
+                            },
                         )
-                    }
+                    },
                 ) {
                     Icon(
                         imageVector = if (routeState.isRunning && !routeState.isPaused) {
@@ -218,7 +217,7 @@ fun RouteScreen(
                             MiuixIcons.Symbol.Play.toImageVector()
                         },
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
@@ -227,7 +226,7 @@ fun RouteScreen(
                             routeState.isRunning -> "继续"
                             else -> "开始模拟"
                         },
-                        maxLines = 1
+                        maxLines = 1,
                     )
                 }
 
@@ -236,12 +235,12 @@ fun RouteScreen(
                         RouteSimulator.stop()
                         onShowMessage("已停止轨迹模拟")
                     },
-                    enabled = routeState.isRunning
+                    enabled = routeState.isRunning,
                 ) {
                     Icon(
                         imageVector = MiuixIcons.Symbol.Power.toImageVector(),
                         contentDescription = "停止",
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
                 }
 
@@ -250,23 +249,22 @@ fun RouteScreen(
                         AeroLocRepository.addWaypoint(config.latitude, config.longitude)
                         onShowMessage("已将当前坐标加入航点")
                     },
-                    enabled = !isWaypointsLocked
+                    enabled = !isWaypointsLocked,
                 ) {
                     Icon(
                         imageVector = MiuixIcons.Symbol.AddMarker.toImageVector(),
                         contentDescription = "加入当前点",
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
         }
 
-        // 2. Map Route Preview Card
         GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
-            contentPadding = 10.dp
+            contentPadding = 10.dp,
         ) {
             TileMapView(
                 latitudeWgs84 = config.latitude,
@@ -290,17 +288,16 @@ fun RouteScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
+                    .aspectRatio(1f),
             )
         }
 
-        // 2.1 Undo / Clear route waypoint controls directly below the map
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             AeroSecondaryButton(
                 modifier = Modifier.weight(1f),
@@ -309,12 +306,12 @@ fun RouteScreen(
                     if (AeroLocRepository.undoWaypoints()) {
                         onShowMessage("已撤销上一步航点操作")
                     }
-                }
+                },
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Undo.toImageVector(),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text("撤销", maxLines = 1)
@@ -325,19 +322,18 @@ fun RouteScreen(
                 onClick = {
                     AeroLocRepository.clearWaypoints()
                     onShowMessage("已清空全部航点")
-                }
+                },
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text("清空", maxLines = 1)
             }
         }
 
-        // 3. Speed & Loop Mode Controls
         SectionGroup(title = "速度与循环策略") {
             AeroSegmentedTabRow(
                 tabs = SpeedPreset.entries.map { it.label },
@@ -351,22 +347,22 @@ fun RouteScreen(
                 backdrop = backdrop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
             )
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
                         text = "自定义速度",
                         color = MiuixTheme.colorScheme.onSurface,
-                        style = MiuixTheme.textStyles.body1
+                        style = MiuixTheme.textStyles.body1,
                     )
                     Text(
                         text = String.format(Locale.US, "%.1f m/s (%.1f km/h)", speedDraft, speedDraft * 3.6f),
                         style = tabularCompactStyle(),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -377,7 +373,7 @@ fun RouteScreen(
                     value = speedDraft,
                     onValueChange = { speedDraft = it },
                     onValueChangeFinished = { AeroLocRepository.setRouteSpeedMps(speedDraft) },
-                    valueRange = 0.5f..30f
+                    valueRange = 0.5f..30f,
                 )
             }
             AeroSegmentedTabRow(
@@ -389,23 +385,22 @@ fun RouteScreen(
                 backdrop = backdrop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }
 
-        // 4. Waypoints List
         SectionGroup(
             title = "航点列表 (${waypoints.size})",
             footer = if (isWaypointsLocked) {
                 "轨迹运行中，停止后可编辑航点。"
             } else {
                 "在上方地图直接点击即可依次追加航点，至少 2 个航点后可启动插值模拟。"
-            }
+            },
         ) {
             if (waypoints.isEmpty()) {
                 AeroListItem(
                     title = "尚未添加航点",
-                    summary = "点击上方地图或“+”按钮添加路径节点"
+                    summary = "点击上方地图或“+”按钮添加路径节点",
                 )
             } else {
                 waypoints.forEachIndexed { idx, wp ->
@@ -416,43 +411,42 @@ fun RouteScreen(
                             Text(
                                 String.format(Locale.US, "%.6f, %.6f", wp.latitude, wp.longitude),
                                 style = tabularCompactStyle(),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                         },
                         trailing = {
                             IconButton(
                                 onClick = { AeroLocRepository.removeWaypoint(wp.id) },
-                                enabled = !isWaypointsLocked
+                                enabled = !isWaypointsLocked,
                             ) {
                                 Icon(
                                     MiuixIcons.Symbol.Delete.toImageVector(),
                                     contentDescription = "删除航点",
                                     modifier = Modifier.size(20.dp),
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                 )
                             }
-                        }
+                        },
                     )
                 }
             }
         }
 
-        // 5. Floating Joystick Preferences
         SectionGroup(title = "悬浮摇杆外观") {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
                         text = "悬浮窗不透明度",
                         color = MiuixTheme.colorScheme.onSurface,
-                        style = MiuixTheme.textStyles.body1
+                        style = MiuixTheme.textStyles.body1,
                     )
                     Text(
                         text = "${(opacityDraft * 100).toInt()}%",
                         style = tabularCompactStyle(),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -463,22 +457,22 @@ fun RouteScreen(
                     value = opacityDraft,
                     onValueChange = { opacityDraft = it },
                     onValueChangeFinished = { AeroLocRepository.setJoystickOpacity(opacityDraft) },
-                    valueRange = 0.35f..1.0f
+                    valueRange = 0.35f..1.0f,
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
                         text = "摇杆盘尺寸",
                         color = MiuixTheme.colorScheme.onSurface,
-                        style = MiuixTheme.textStyles.body1
+                        style = MiuixTheme.textStyles.body1,
                     )
                     Text(
                         text = "${sizeDraft.toInt()} dp",
                         style = tabularCompactStyle(),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -489,7 +483,7 @@ fun RouteScreen(
                     value = sizeDraft,
                     onValueChange = { sizeDraft = it },
                     onValueChangeFinished = { AeroLocRepository.setJoystickSizeDp(sizeDraft) },
-                    valueRange = 112f..200f
+                    valueRange = 112f..200f,
                 )
             }
         }
@@ -507,11 +501,11 @@ fun RouteScreen(
                     name = pendingFavoriteName,
                     lat = point.lat,
                     lng = point.lng,
-                    alt = config.altitude
+                    alt = config.altitude,
                 )
                 pendingFavoritePoint = null
                 onShowMessage("已收藏为 $pendingFavoriteName")
             }
-        }
+        },
     )
 }
