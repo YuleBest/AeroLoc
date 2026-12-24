@@ -1,14 +1,9 @@
 package io.github.aeroloc.xposed.ui.components
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.graphics.Color as AndroidColor
-import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.Display
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +45,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val MAP_SINGLE_TAP_DELAY_MS = 350L
 private const val MAP_DOUBLE_TAP_SUPPRESS_MS = 350L
 private const val MAP_FRAME_RATE_LIMITED_FPS = 60f
-private const val MAP_FRAME_RATE_FALLBACK_HIGH_FPS = 120f
+// Removes the SDK's default 60fps software wait; the display/compositor vsync is the real limit.
+private const val MAP_FRAME_RATE_UNLIMITED_FPS = 1000f
 
 private class TencentMapHolder {
     var map: TencentMap? = null
@@ -62,54 +58,6 @@ private class TencentMapHolder {
     var gestureListener: TencentMapGestureListener? = null
     var lastFrameRate: Float? = null
     var lastGesturesEnabled: Boolean? = null
-}
-
-private tailrec fun findActivityContext(context: Context?): Activity? {
-    return when (context) {
-        is Activity -> context
-        is ContextWrapper -> {
-            val base = context.baseContext
-            if (base === context) null else findActivityContext(base)
-        }
-        else -> null
-    }
-}
-
-private fun resolveDisplay(context: Context): Display? {
-    val activityDisplay = runCatching { findActivityContext(context)?.display }.getOrNull()
-    if (activityDisplay != null) return activityDisplay
-    return runCatching {
-        (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
-            ?.getDisplay(Display.DEFAULT_DISPLAY)
-    }.getOrNull()
-}
-
-/**
- * The SDK only uses this value as the sleep target of its Java GL thread (1000 / fps),
- * so use the panel's real refresh rate instead of an artificial busy-loop value like 1000.
- */
-private fun resolveTargetFrameRate(context: Context, limitEnabled: Boolean): Float {
-    if (limitEnabled) return MAP_FRAME_RATE_LIMITED_FPS
-    val display = resolveDisplay(context)
-    val currentRate = runCatching { display?.refreshRate ?: 0f }.getOrDefault(0f)
-    val maxSupportedRate = runCatching {
-        display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
-    }.getOrDefault(0f)
-    val best = maxOf(currentRate, maxSupportedRate)
-    return if (best.isFinite() && best >= MAP_FRAME_RATE_LIMITED_FPS) {
-        best
-    } else {
-        MAP_FRAME_RATE_FALLBACK_HIGH_FPS
-    }
-}
-
-private fun applyMapFrameRate(
-    map: TencentMap?,
-    mapOptions: TencentMapOptions,
-    target: Float
-) {
-    runCatching { mapOptions.setMapFrameRate(target) }
-    map?.let { runCatching { it.setMapFrameRate(target) } }
 }
 
 private fun centerProportion(mapHeightPx: Int, bottomInsetPx: Int): Float {
@@ -183,7 +131,13 @@ fun TencentMapView(
         TencentMapOptions()
             .setMapKey(mapKey)
             .setForceHttps(true)
-            .setMapFrameRate(resolveTargetFrameRate(context, latestFrameRateLimitEnabled))
+            .setMapFrameRate(
+                if (latestFrameRateLimitEnabled) {
+                    MAP_FRAME_RATE_LIMITED_FPS
+                } else {
+                    MAP_FRAME_RATE_UNLIMITED_FPS
+                }
+            )
             .setOnAuthCallback(object : TencentMap.OnAuthResultCallback {
                 override fun onAuthFail(code: Int, message: String?) {
                     mainHandler.post {
@@ -211,16 +165,7 @@ fun TencentMapView(
             runCatching {
                 when (event) {
                     Lifecycle.Event.ON_START -> mapView.onStart()
-                    Lifecycle.Event.ON_RESUME -> {
-                        mapView.onResume()
-                        mapView.post {
-                            applyMapFrameRate(
-                                holder.map,
-                                mapOptions,
-                                resolveTargetFrameRate(context, latestFrameRateLimitEnabled)
-                            )
-                        }
-                    }
+                    Lifecycle.Event.ON_RESUME -> mapView.onResume()
                     Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                     Lifecycle.Event.ON_STOP -> mapView.onStop()
                     else -> Unit
@@ -266,52 +211,20 @@ fun TencentMapView(
         onDispose { }
     }
 
-    // Re-apply frame rate on setting changes and once after the view attaches.
+    // Re-apply frame rate and gesture lock directly on setting changes, even if AndroidView
+    // skips an update pass, so the SDK renderer never stays stuck at its default 60 FPS.
     DisposableEffect(mapView, frameRateLimitEnabled) {
-        val target = resolveTargetFrameRate(context, frameRateLimitEnabled)
-        holder.lastFrameRate = target
-        val currentMap = holder.map ?: runCatching { mapView.map }.getOrNull()
-        applyMapFrameRate(currentMap, mapOptions, target)
-        mapView.post { applyMapFrameRate(holder.map ?: currentMap, mapOptions, target) }
+        val target = if (frameRateLimitEnabled) {
+            MAP_FRAME_RATE_LIMITED_FPS
+        } else {
+            MAP_FRAME_RATE_UNLIMITED_FPS
+        }
+        runCatching { mapOptions.setMapFrameRate(target) }
+        holder.map?.let { map ->
+            holder.lastFrameRate = target
+            runCatching { map.setMapFrameRate(target) }
+        }
         onDispose { }
-    }
-
-    // Ask SurfaceFlinger for the panel's highest matching-resolution refresh mode when unlimited.
-    DisposableEffect(context, frameRateLimitEnabled) {
-        val window = findActivityContext(context)?.window
-        val previousModeId = window?.attributes?.preferredDisplayModeId ?: 0
-        val previousRefreshRate = window?.attributes?.preferredRefreshRate ?: 0f
-        if (window != null && !frameRateLimitEnabled) {
-            runCatching {
-                val display = resolveDisplay(context)
-                val currentMode = display?.mode
-                val bestMode = display?.supportedModes
-                    ?.filter { mode ->
-                        currentMode == null ||
-                            (mode.physicalWidth == currentMode.physicalWidth &&
-                                mode.physicalHeight == currentMode.physicalHeight)
-                    }
-                    ?.maxByOrNull { it.refreshRate }
-                val attrs = window.attributes
-                if (bestMode != null) {
-                    attrs.preferredDisplayModeId = bestMode.modeId
-                    attrs.preferredRefreshRate = bestMode.refreshRate
-                } else {
-                    attrs.preferredRefreshRate = resolveTargetFrameRate(context, false)
-                }
-                window.attributes = attrs
-            }
-        }
-        onDispose {
-            if (window != null) {
-                runCatching {
-                    val attrs = window.attributes
-                    attrs.preferredDisplayModeId = previousModeId
-                    attrs.preferredRefreshRate = previousRefreshRate
-                    window.attributes = attrs
-                }
-            }
-        }
     }
 
     DisposableEffect(mapView, interactionEnabled) {
@@ -329,9 +242,14 @@ fun TencentMapView(
                 val map = mapView.map
                 holder.map = map
                 holder.lastDark = latestIsDark
-                val targetFrameRate = resolveTargetFrameRate(context, latestFrameRateLimitEnabled)
+                val targetFrameRate = if (latestFrameRateLimitEnabled) {
+                    MAP_FRAME_RATE_LIMITED_FPS
+                } else {
+                    MAP_FRAME_RATE_UNLIMITED_FPS
+                }
                 holder.lastFrameRate = targetFrameRate
-                applyMapFrameRate(map, mapOptions, targetFrameRate)
+                mapOptions.setMapFrameRate(targetFrameRate)
+                map.setMapFrameRate(targetFrameRate)
                 holder.lastGesturesEnabled = latestInteractionEnabled
 
                 map.uiSettings.apply {
@@ -363,9 +281,14 @@ fun TencentMapView(
                     centerProportion(mapView.height, latestBottomInsetPx)
                 )
                 map.addOnMapLoadedCallback {
-                    val target = resolveTargetFrameRate(context, latestFrameRateLimitEnabled)
+                    val target = if (latestFrameRateLimitEnabled) {
+                        MAP_FRAME_RATE_LIMITED_FPS
+                    } else {
+                        MAP_FRAME_RATE_UNLIMITED_FPS
+                    }
                     holder.lastFrameRate = target
-                    applyMapFrameRate(map, mapOptions, target)
+                    mapOptions.setMapFrameRate(target)
+                    runCatching { map.setMapFrameRate(target) }
                 }
 
                 // Tencent SDK reports the first tap immediately even when it becomes a double tap.
@@ -455,10 +378,15 @@ fun TencentMapView(
             },
             update = {
                 val map = holder.map ?: return@AndroidView
-                val targetFrameRate = resolveTargetFrameRate(context, latestFrameRateLimitEnabled)
+                val targetFrameRate = if (latestFrameRateLimitEnabled) {
+                    MAP_FRAME_RATE_LIMITED_FPS
+                } else {
+                    MAP_FRAME_RATE_UNLIMITED_FPS
+                }
                 if (holder.lastFrameRate != targetFrameRate) {
                     holder.lastFrameRate = targetFrameRate
-                    applyMapFrameRate(map, mapOptions, targetFrameRate)
+                    mapOptions.setMapFrameRate(targetFrameRate)
+                    runCatching { map.setMapFrameRate(targetFrameRate) }
                 }
                 if (holder.lastGesturesEnabled != latestInteractionEnabled) {
                     holder.lastGesturesEnabled = latestInteractionEnabled

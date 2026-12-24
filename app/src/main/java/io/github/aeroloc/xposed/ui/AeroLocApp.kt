@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.aeroloc.xposed.data.AeroLocRepository
-import io.github.aeroloc.xposed.model.TileProvider
 import io.github.aeroloc.xposed.ui.components.AeroLocBottomBar
 import io.github.aeroloc.xposed.ui.components.AeroLocTab
 import io.github.aeroloc.xposed.ui.components.AtmosphericBackground
@@ -142,8 +141,6 @@ fun AeroLocApp() {
     val themeColorSpec by AeroLocRepository.themeColorSpec.collectAsState()
     val monospaceFontEnabled by AeroLocRepository.monospaceFontEnabled.collectAsState()
     val backgroundBlurEnabled by AeroLocRepository.backgroundBlurEnabled.collectAsState()
-    val tileProvider by AeroLocRepository.tileProvider.collectAsState()
-    val tencentMapSdkKey by AeroLocRepository.tencentMapSdkKey.collectAsState()
     val appsToolbarActions = remember { AppsToolbarActions() }
     val appsMoreAnchor = rememberGlassPopupAnchor()
     var appsMoreMenuExpanded by remember { mutableStateOf(false) }
@@ -269,36 +266,23 @@ fun AeroLocApp() {
                             } else {
                                 val active = tab == selectedTab
                                 val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-                                val nativeMapBypassBlur = tab == AeroLocTab.LOCATION &&
-                                    tileProvider == TileProvider.TENCENT_STANDARD &&
-                                    tencentMapSdkKey.isNotBlank()
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .then(
-                                            if (active && backgroundBlurEnabled && !nativeMapBypassBlur) {
+                                            if (active && backgroundBlurEnabled) {
                                                 Modifier.layerBackdrop(backdrop)
                                             } else {
                                                 Modifier
                                             }
                                         )
                                 ) {
-                                    if (nativeMapBypassBlur && active && backgroundBlurEnabled) {
-                                        Box(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .layerBackdrop(pageBackdrop)
-                                                    .background(pageBackground)
-                                            )
-                                        }
-                                    }
                                     if (tab == AeroLocTab.LOCATION) {
                                         AtmosphericBackground(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .then(
-                                                    if (backgroundBlurEnabled && !nativeMapBypassBlur) {
+                                                    if (backgroundBlurEnabled) {
                                                         Modifier.layerBackdrop(pageBackdrop)
                                                     } else {
                                                         Modifier
