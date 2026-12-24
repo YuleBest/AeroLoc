@@ -474,7 +474,7 @@ fun TileMapView(
                     centerLat = next.lat
                     centerLng = next.lng
                 }
-                velocity *= kotlin.math.exp(-MAP_FLING_DECAY_PER_MS * dtMs).toFloat()
+                velocity *= kotlin.math.exp(-MAP_FLING_DECAY_PER_MS * dtMs)
             }
         }
     }

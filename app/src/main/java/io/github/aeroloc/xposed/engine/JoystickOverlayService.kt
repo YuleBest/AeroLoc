@@ -185,7 +185,7 @@ class JoystickOverlayService : Service() {
         moveLoopJob?.cancel()
         AeroLocRepository.flushLocalConfigNow()
         serviceScope.cancel()
-        rootView?.let { runCatching { windowManager.removeView(it) } }
+        rootView?.let { runCatching { windowManager.removeView(it) }.let { } }
         rootView = null
         super.onDestroy()
     }
@@ -449,7 +449,7 @@ class JoystickOverlayService : Service() {
                     if (hypot(dx.toDouble(), dy.toDouble()) > 6.0) moved = true
                     params.x = initX + dx
                     params.y = initY + dy
-                    runCatching { windowManager.updateViewLayout(windowRoot, params) }
+                    runCatching { windowManager.updateViewLayout(windowRoot, params) }.let { }
                     true
                 }
                 MotionEvent.ACTION_UP -> {

@@ -250,7 +250,7 @@ object PhoneHooks {
                 val f = cur.getDeclaredField(name)
                 f.isAccessible = true
                 found = f
-            }
+            }.let { }
             cur = cur.superclass
         }
 

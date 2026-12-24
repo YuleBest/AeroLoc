@@ -85,7 +85,7 @@ object RealLocationFetcher {
                 val remaining = AtomicInteger(providers.size)
 
                 fun cancelAll() {
-                    signals.forEach { signal -> runCatching { signal.cancel() } }
+                    signals.forEach { signal -> runCatching { signal.cancel() }.let { } }
                 }
 
                 fun finish(result: RealLocationFix?) {

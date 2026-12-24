@@ -121,7 +121,7 @@ object ConfigBackupCodec {
         )
 
         if (includeFavorites) {
-            val fav = backup.favorites!!
+            val fav = backup.favorites
             val locations = JSONArray()
             fav.locations.forEach { item ->
                 locations.put(
@@ -158,7 +158,7 @@ object ConfigBackupCodec {
         }
 
         if (includeApiKeys) {
-            val keys = backup.apiKeys!!
+            val keys = backup.apiKeys
             root.put(
                 "apiKeys",
                 JSONObject().apply {
@@ -170,7 +170,7 @@ object ConfigBackupCodec {
         }
 
         if (includeSettings) {
-            val s = backup.settings!!
+            val s = backup.settings
             root.put(
                 "settings",
                 JSONObject().apply {

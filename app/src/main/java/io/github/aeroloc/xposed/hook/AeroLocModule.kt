@@ -157,7 +157,7 @@ class AeroLocModule : XposedModule() {
                     )
                 }
             } catch (t: Throwable) {
-                runCatching { log(Log.ERROR, TAG, "Cold-start watchdog failed", t) }
+                runCatching { log(Log.ERROR, TAG, "Cold-start watchdog failed", t) }.let { }
             } finally {
                 shutdownWatchdog()
             }
@@ -181,9 +181,9 @@ class AeroLocModule : XposedModule() {
     }
 
     private fun shutdownWatchdog() {
-        runCatching { watchdogFuture?.cancel(false) }
+        runCatching { watchdogFuture?.cancel(false) }.let { }
         watchdogFuture = null
-        runCatching { watchdogExecutor?.shutdownNow() }
+        runCatching { watchdogExecutor?.shutdownNow() }.let { }
         watchdogExecutor = null
     }
 
@@ -302,7 +302,7 @@ class AeroLocModule : XposedModule() {
             if (id != null) {
                 oldById[id] = oldHandle
             } else {
-                runCatching { oldHandle.unhook() }
+                runCatching { oldHandle.unhook() }.let { }
             }
         }
 
@@ -315,7 +315,7 @@ class AeroLocModule : XposedModule() {
                 runCatching {
                     oldHandle.unhook()
                     unhookedCount++
-                }
+                }.let { }
             }
         }
 
@@ -375,7 +375,7 @@ class AeroLocModule : XposedModule() {
                             TAG,
                             "replaceHook failed for ${spec.id} (${err.javaClass.simpleName}: ${err.message}); unhooking and reinstalling fresh",
                         )
-                        runCatching { oldHandle.unhook() }
+                        runCatching { oldHandle.unhook() }.let { }
                         freshCount++
                         hook(spec.executable)
                             .setId(spec.id)
@@ -443,7 +443,7 @@ class AeroLocModule : XposedModule() {
         val prefs = remotePrefs
         val listener = prefListener
         if (prefs != null && listener != null) {
-            runCatching { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+            runCatching { prefs.unregisterOnSharedPreferenceChangeListener(listener) }.let { }
         }
         prefListener = null
         remotePrefs = null

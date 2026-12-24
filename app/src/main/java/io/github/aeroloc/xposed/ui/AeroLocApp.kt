@@ -358,7 +358,6 @@ fun AeroLocApp() {
                                                         onShowMessage = showMessage,
                                                         toolbarActions = appsToolbarActions,
                                                     )
-                                                    else -> Unit
                                                 }
                                             }
                                         }

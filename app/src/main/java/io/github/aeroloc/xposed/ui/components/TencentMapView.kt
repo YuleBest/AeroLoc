@@ -72,9 +72,10 @@ private fun TencentMap.updateLogoAboveInset(bottomMarginPx: Int, leftMarginPx: I
             TencentMapOptions.LOGO_POSITION_BOTTOM_LEFT,
             intArrayOf(bottomMarginPx, leftMarginPx),
         )
-    }
+    }.let { }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 fun TencentMapView(
     latitudeWgs84: Double,
@@ -170,24 +171,24 @@ fun TencentMapView(
                     Lifecycle.Event.ON_STOP -> mapView.onStop()
                     else -> Unit
                 }
-            }
+            }.let { }
         }
         lifecycle.addObserver(observer)
         runCatching {
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
-        }
+        }.let { }
         onDispose {
             lifecycle.removeObserver(observer)
             holder.pendingTapRunnable?.let { mainHandler.removeCallbacks(it) }
             holder.pendingTapRunnable = null
             holder.gestureListener?.let { listener ->
-                runCatching { holder.map?.removeTencentMapGestureListener(listener) }
+                runCatching { holder.map?.removeTencentMapGestureListener(listener) }.let { }
             }
             holder.gestureListener = null
-            runCatching { mapView.onPause() }
-            runCatching { mapView.onStop() }
-            runCatching { mapView.onDestroy() }
+            runCatching { mapView.onPause() }.let { }
+            runCatching { mapView.onStop() }.let { }
+            runCatching { mapView.onDestroy() }.let { }
             zoomController?.attachNative(null, null)
             holder.map = null
             holder.marker = null
@@ -204,7 +205,7 @@ fun TencentMapView(
                         0.5f,
                         centerProportion(mapView.height, bottomInsetPx),
                     )
-                }
+                }.let { }
             }
         }
         onDispose { }
@@ -217,10 +218,10 @@ fun TencentMapView(
         } else {
             MAP_FRAME_RATE_UNLIMITED_FPS
         }
-        runCatching { mapOptions.setMapFrameRate(target) }
+        runCatching { mapOptions.setMapFrameRate(target) }.let { }
         holder.map?.let { map ->
             holder.lastFrameRate = target
-            runCatching { map.setMapFrameRate(target) }
+            runCatching { map.setMapFrameRate(target) }.let { }
         }
         onDispose { }
     }
@@ -228,7 +229,7 @@ fun TencentMapView(
     DisposableEffect(mapView, interactionEnabled) {
         holder.map?.let { map ->
             holder.lastGesturesEnabled = interactionEnabled
-            runCatching { map.uiSettings.setAllGesturesEnabled(interactionEnabled) }
+            runCatching { map.uiSettings.setAllGesturesEnabled(interactionEnabled) }.let { }
         }
         onDispose { }
     }
@@ -286,7 +287,7 @@ fun TencentMapView(
                     }
                     holder.lastFrameRate = target
                     mapOptions.setMapFrameRate(target)
-                    runCatching { map.setMapFrameRate(target) }
+                    runCatching { map.setMapFrameRate(target) }.let { }
                 }
 
                 // SDK 在双击时也会立即上报首次单击：延迟确认单击，遇第二次点击或双击则取消
@@ -366,7 +367,7 @@ fun TencentMapView(
                                 0.5f,
                                 centerProportion(h, latestBottomInsetPx),
                             )
-                        }
+                        }.let { }
                     }
                 }
 
@@ -382,11 +383,11 @@ fun TencentMapView(
                 if (holder.lastFrameRate != targetFrameRate) {
                     holder.lastFrameRate = targetFrameRate
                     mapOptions.setMapFrameRate(targetFrameRate)
-                    runCatching { map.setMapFrameRate(targetFrameRate) }
+                    runCatching { map.setMapFrameRate(targetFrameRate) }.let { }
                 }
                 if (holder.lastGesturesEnabled != latestInteractionEnabled) {
                     holder.lastGesturesEnabled = latestInteractionEnabled
-                    runCatching { map.uiSettings.setAllGesturesEnabled(latestInteractionEnabled) }
+                    runCatching { map.uiSettings.setAllGesturesEnabled(latestInteractionEnabled) }.let { }
                 }
                 val wgsLat = latestLatWgs
                 val wgsLng = latestLngWgs
@@ -401,7 +402,7 @@ fun TencentMapView(
                             if (latestIsDark) TencentMap.MAP_TYPE_DARK
                             else TencentMap.MAP_TYPE_NORMAL,
                         )
-                    }
+                    }.let { }
                 }
 
                 val lastCentered = holder.lastCenteredWgs
@@ -428,7 +429,7 @@ fun TencentMapView(
                             0.5f,
                             centerProportion(h, latestBottomInsetPx),
                         )
-                    }
+                    }.let { }
                 }
             },
         )

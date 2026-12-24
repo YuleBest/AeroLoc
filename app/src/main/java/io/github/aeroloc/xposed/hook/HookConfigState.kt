@@ -144,7 +144,7 @@ class HookConfigState {
                         parseOverrideCoord(value)?.let { overrides[pkg] = it }
                     }
                 }
-            }
+            }.let { }
             val lat = CoordValidator.parseFiniteDouble(prefs.getString(ConfigKeys.KEY_LAT, null))
                 ?.let { CoordValidator.sanitizeLat(it) } ?: rawSnapshot.latitude
             val lng = CoordValidator.parseFiniteDouble(prefs.getString(ConfigKeys.KEY_LNG, null))

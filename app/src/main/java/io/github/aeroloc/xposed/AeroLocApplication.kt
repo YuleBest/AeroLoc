@@ -12,7 +12,7 @@ class AeroLocApplication : Application() {
         runCatching {
             TencentMapInitializer.setAgreePrivacy(this, true)
             TencentMapInitializer.start(this)
-        }
+        }.let { }
         AeroLocRepository.init(this)
     }
 }

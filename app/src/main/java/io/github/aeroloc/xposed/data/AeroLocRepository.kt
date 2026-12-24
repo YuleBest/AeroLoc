@@ -1132,7 +1132,7 @@ object AeroLocRepository {
                     )
                 }
                 _favorites.value = list
-            }
+            }.let { }
         } else {
             val defaults = listOf(
                 FavoriteLocation("seed_bj", "北京 · 天安门广场", 39.904200, 116.407400, 44.0),
@@ -1163,7 +1163,7 @@ object AeroLocRepository {
                     )
                 }
                 _waypoints.value = list
-            }
+            }.let { }
         }
     }
 

@@ -723,7 +723,7 @@ private fun writeCachedAppIcon(context: Context, packageName: String, bitmap: Bi
         FileOutputStream(appIconCacheFile(context, packageName)).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
-    }
+    }.let { }
 }
 
 private fun loadCachedAppIcons(context: Context, apps: List<InstalledAppInfo>): Map<String, ImageBitmap> {
@@ -778,7 +778,7 @@ private fun scanInstalledApps(
                 file.delete()
             }
         }
-    }
+    }.let { }
     return apps to icons
 }
 

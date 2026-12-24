@@ -124,7 +124,7 @@ object LocationSynthesizer {
         runCatching {
             val method = Location::class.java.getMethod("setIsFromMockProvider", Boolean::class.javaPrimitiveType)
             method.invoke(loc, false)
-        }
+        }.let { }
         return loc
     }
 

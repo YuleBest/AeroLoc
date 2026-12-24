@@ -95,8 +95,8 @@ class ConfigBackupCodecTest {
 
         val fav = decoded.favorites!!
         assertEquals(original.favorites!!.locations, fav.locations)
-        assertEquals(original.favorites!!.apps, fav.apps)
-        assertEquals(original.favorites!!.waypoints, fav.waypoints)
+        assertEquals(original.favorites.apps, fav.apps)
+        assertEquals(original.favorites.waypoints, fav.waypoints)
 
         assertEquals(original.apiKeys, decoded.apiKeys)
 
@@ -234,8 +234,8 @@ class ConfigBackupCodecTest {
 
         val decoded = ConfigBackupCodec.decode(json)
         assertEquals("", decoded.apiKeys!!.amapKey)
-        assertEquals("key", decoded.apiKeys!!.tencentSearchKey)
-        assertNull(decoded.apiKeys!!.tencentMapSdkKey)
+        assertEquals("key", decoded.apiKeys.tencentSearchKey)
+        assertNull(decoded.apiKeys.tencentMapSdkKey)
 
         val s = decoded.settings!!
         assertEquals(CoordSystem.WGS84, s.coordSystem)

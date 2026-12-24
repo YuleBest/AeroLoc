@@ -153,7 +153,7 @@ object SystemServerHooks {
             try {
                 pushStaleFixes()
             } catch (t: Throwable) {
-                runCatching { Log.e(TAG, "AeroLoc-FixPusher tick failed", t) }
+                runCatching { Log.e(TAG, "AeroLoc-FixPusher tick failed", t) }.let { }
             } finally {
                 if (!isShutDown) {
                     pusherHandler?.postDelayed(this, FIX_PUSH_INTERVAL_MS)
@@ -233,7 +233,7 @@ object SystemServerHooks {
         return synchronized(seenLpms) {
             ArrayList<Any>(seenLpms.size).apply {
                 for (lpm in seenLpms) {
-                    if (lpm != null) add(lpm)
+                    add(lpm)
                 }
             }
         }
@@ -262,7 +262,6 @@ object SystemServerHooks {
             val providerName = extractProviderName(lpm)
             val regs = extractRegistrationsFromLpm(lpm)
             for (reg in regs) {
-                if (reg == null) continue
                 recordTransportMapping(reg)
                 if (reg.javaClass.simpleName == "GetCurrentLocationListenerRegistration") continue
                 if (isInProcessSystemServerRegistration(reg)) continue
@@ -314,7 +313,7 @@ object SystemServerHooks {
             isShutDown = true
             pusherHandler?.removeCallbacksAndMessages(null)
             pusherHandler = null
-            runCatching { pusherThread?.quitSafely() }
+            runCatching { pusherThread?.quitSafely() }.let { }
             pusherThread = null
             activeConfigState = null
             frameworkClassLoader = null
@@ -347,7 +346,7 @@ object SystemServerHooks {
             val thread = HandlerThread("AeroLoc-FixPusher").apply {
                 isDaemon = true
                 setUncaughtExceptionHandler { t, err ->
-                    runCatching { Log.e(TAG, "Uncaught throwable on ${t.name}", err) }
+                    runCatching { Log.e(TAG, "Uncaught throwable on ${t.name}", err) }.let { }
                 }
                 start()
             }
@@ -427,7 +426,7 @@ object SystemServerHooks {
             if (trackedRegistrations.isEmpty()) return
             ArrayList<Pair<Any, TrackedRegistration>>(trackedRegistrations.size).apply {
                 for ((reg, tracked) in trackedRegistrations) {
-                    if (reg != null) add(reg to tracked)
+                    add(reg to tracked)
                 }
             }
         }
@@ -461,7 +460,7 @@ object SystemServerHooks {
                 if (isShutDown) return@post
                 pushStaleFixesOnTargetThread(cl)
             } catch (t: Throwable) {
-                runCatching { Log.e(TAG, "FixPusher execution on target thread failed", t) }
+                runCatching { Log.e(TAG, "FixPusher execution on target thread failed", t) }.let { }
             } finally {
                 fgPushPending.set(false)
             }
@@ -480,7 +479,7 @@ object SystemServerHooks {
             if (trackedRegistrations.isEmpty()) return
             ArrayList<Pair<Any, TrackedRegistration>>(trackedRegistrations.size).apply {
                 for ((reg, tracked) in trackedRegistrations) {
-                    if (reg != null) add(reg to tracked)
+                    add(reg to tracked)
                 }
             }
         }
@@ -539,7 +538,7 @@ object SystemServerHooks {
                 runCatching {
                     deliverMethod.invoke(lpm, opFn)
                 }.onFailure { err ->
-                    runCatching { Log.w(TAG, "deliverToListeners failed on ${lpm.javaClass.simpleName}: ${err.message}") }
+                    runCatching { Log.w(TAG, "deliverToListeners failed on ${lpm.javaClass.simpleName}: ${err.message}") }.let { }
                 }
                 return
             }
@@ -577,7 +576,7 @@ object SystemServerHooks {
                         "executeOperation",
                         op.javaClass,
                     ) ?: findMethodByArityFallback(reg.javaClass, "executeOperation", 1)
-                    runCatching { execMethod?.invoke(reg, op) }
+                    runCatching { execMethod?.invoke(reg, op) }.let { }
                 }
             }
         } finally {
@@ -666,7 +665,7 @@ object SystemServerHooks {
             }
             val field = findFieldInHierarchy(registration.javaClass, "mLastLocation")
             field?.set(registration, null)
-        }
+        }.let { }
     }
 
     private fun isRegistrationRegistered(registration: Any): Boolean {
@@ -684,7 +683,7 @@ object SystemServerHooks {
             val getListener = findMethodInHierarchy(registration.javaClass, "getListener") ?: return
             val transport = getListener.invoke(registration) ?: return
             transportToReg[transport] = WeakReference(registration)
-        }
+        }.let { }
     }
 
     private fun trackRegistrationAndMaybeScheduleFirstFix(
@@ -735,7 +734,7 @@ object SystemServerHooks {
                         targetSingleReg = regObj,
                     )
                 } catch (t: Throwable) {
-                    runCatching { Log.e(TAG, "Initial fix push failed", t) }
+                    runCatching { Log.e(TAG, "Initial fix push failed", t) }.let { }
                 }
             }, INITIAL_PUSH_DELAY_MS,)
         }
@@ -1179,7 +1178,7 @@ object SystemServerHooks {
             } catch (t: Throwable) {
                 runCatching {
                     logger(Log.WARN, TAG, "$methodLabel async callback.onLocation failed for $callerPkg: ${t.message}")
-                }
+                }.let { }
             }
         }
         return retGuard
@@ -1195,7 +1194,7 @@ object SystemServerHooks {
                         candidate.parameterTypes[0] == Location::class.java
                 }
             if (m != null) {
-                runCatching { m.isAccessible = true }
+                runCatching { m.isAccessible = true }.let { }
                 return arg to m
             }
         }
@@ -1611,10 +1610,10 @@ object SystemServerHooks {
             val builder = builderClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
             runCatching {
                 builderClass.getMethod("setBssid", String::class.java).invoke(builder, EMPTY_BSSID)
-            }
+            }.let { }
             runCatching {
                 builderClass.getMethod("setSsid", ByteArray::class.java).invoke(builder, ByteArray(0))
-            }
+            }.let { }
             builderClass.getMethod("build").invoke(builder)
         }.getOrNull()
         if (fromBuilder != null) return fromBuilder
@@ -1626,13 +1625,13 @@ object SystemServerHooks {
             val info = ctor.newInstance()
             runCatching {
                 findMethodInHierarchy(wifiInfoClass, "setBSSID", String::class.java)?.invoke(info, EMPTY_BSSID)
-            }
+            }.let { }
             runCatching {
                 findMethodInHierarchy(wifiInfoClass, "setMacAddress", String::class.java)?.invoke(info, EMPTY_BSSID)
-            }
+            }.let { }
             runCatching {
                 findMethodByArityFallback(wifiInfoClass, "setSSID", 1)?.invoke(info, null)
-            }
+            }.let { }
             info
         }.getOrNull()
     }
@@ -1991,7 +1990,7 @@ object SystemServerHooks {
                 val f = cur.getDeclaredField(name)
                 f.isAccessible = true
                 found = f
-            }
+            }.let { }
             cur = cur.superclass
         }
 
