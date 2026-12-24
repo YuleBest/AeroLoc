@@ -47,6 +47,7 @@ data class SettingsBackup(
     val tileProvider: TileProvider = TileProvider.AMAP_STANDARD,
     val defaultSearchProvider: SearchProvider = SearchProvider.TENCENT,
     val locateOnStartEnabled: Boolean = true,
+    val persistentNotificationEnabled: Boolean = false,
     val routeSpeedMps: Float = 1.4f,
     val loopMode: LoopMode = LoopMode.LOOP,
     val joystickOpacity: Float = 0.88f,
@@ -178,6 +179,7 @@ object ConfigBackupCodec {
                     put("tileProvider", s.tileProvider.id)
                     put("defaultSearchProvider", s.defaultSearchProvider.name)
                     put("locateOnStartEnabled", s.locateOnStartEnabled)
+                    put("persistentNotificationEnabled", s.persistentNotificationEnabled)
                     put("routeSpeedMps", s.routeSpeedMps.toDouble())
                     put("loopMode", s.loopMode.name)
                     put("joystickOpacity", s.joystickOpacity.toDouble())
@@ -321,6 +323,7 @@ object ConfigBackupCodec {
             tileProvider = tileProvider,
             defaultSearchProvider = searchProvider,
             locateOnStartEnabled = obj.optBoolean("locateOnStartEnabled", true),
+            persistentNotificationEnabled = obj.optBoolean("persistentNotificationEnabled", false),
             routeSpeedMps = (finiteDouble(obj.opt("routeSpeedMps")) ?: 1.4)
                 .toFloat().coerceIn(0.5f, 40f),
             loopMode = loopMode,

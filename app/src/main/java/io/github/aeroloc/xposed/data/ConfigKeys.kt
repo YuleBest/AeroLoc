@@ -35,6 +35,7 @@ object ConfigKeys {
     const val KEY_FAVORITE_APPS = "favorite_apps"
     const val KEY_INSTALLED_APPS_CACHE_JSON = "installed_apps_cache_json"
     const val KEY_LOCATE_ON_START_ENABLED = "locate_on_start_enabled"
+    const val KEY_PERSISTENT_NOTIFICATION_ENABLED = "persistent_notification_enabled"
     const val KEY_SPEED_MPS = "route_speed_mps"
     const val KEY_LOOP_MODE = "route_loop_mode"
     const val KEY_JOYSTICK_OPACITY = "joystick_opacity"

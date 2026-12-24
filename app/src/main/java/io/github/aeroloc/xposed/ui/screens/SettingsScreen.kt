@@ -1,5 +1,10 @@
 package io.github.aeroloc.xposed.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,7 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aeroloc.xposed.data.AeroLocRepository
 import io.github.aeroloc.xposed.ui.components.SectionGroup
@@ -23,6 +31,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Data
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Key
 import top.yukonga.miuix.kmp.icon.symbol.Location
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Router
 import top.yukonga.miuix.kmp.icon.symbol.Satellite
@@ -35,6 +44,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 fun SettingsScreen(
     outerPadding: PaddingValues,
     onNavigate: (AppRoute) -> Unit,
+    onShowMessage: (String) -> Unit = {},
 ) {
     SettingsRoutePage(
         title = "设置",
@@ -44,6 +54,7 @@ fun SettingsScreen(
             contentPadding = pagePadding,
             scrollBehavior = scrollBehavior,
             onNavigate = onNavigate,
+            onShowMessage = onShowMessage,
         )
     }
 }
@@ -53,10 +64,24 @@ private fun SettingsRootPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior,
     onNavigate: (AppRoute) -> Unit,
+    onShowMessage: (String) -> Unit,
 ) {
     val config by AeroLocRepository.config.collectAsStateWithLifecycle()
     val locateOnStartEnabled by AeroLocRepository.locateOnStartEnabled.collectAsStateWithLifecycle()
+    val persistentNotificationEnabled by
+        AeroLocRepository.persistentNotificationEnabled.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    val notificationManager = NotificationManagerCompat.from(context)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted && notificationManager.areNotificationsEnabled()) {
+            AeroLocRepository.setPersistentNotificationEnabled(true)
+        } else {
+            onShowMessage("未获得通知权限，常驻通知未开启")
+        }
+    }
 
     Column(
         modifier = Modifier.settingsPage(contentPadding, scrollBehavior, scrollState),
@@ -114,7 +139,6 @@ private fun SettingsRootPage(
             )
         }
 
-        // 2. Startup behavior
         SectionGroup(title = "启动行为") {
             SwitchPreference(
                 title = "启动时定位",
@@ -127,7 +151,33 @@ private fun SettingsRootPage(
             )
         }
 
-        // 3. Secondary page entries in the required order
+        SectionGroup(title = "通知") {
+            SwitchPreference(
+                title = "常驻通知",
+                summary = "虚拟定位生效（总开关开启且有分流应用）时显示运行状态通知，停止生效后自动移除",
+                checked = persistentNotificationEnabled,
+                onCheckedChange = { checked ->
+                    if (!checked) {
+                        AeroLocRepository.setPersistentNotificationEnabled(false)
+                    } else if (notificationManager.areNotificationsEnabled()) {
+                        val hasRuntimePerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) == PackageManager.PERMISSION_GRANTED
+                        if (hasRuntimePerm) {
+                            AeroLocRepository.setPersistentNotificationEnabled(true)
+                        } else {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    } else {
+                        onShowMessage("系统通知权限已关闭，请先在系统设置中允许 AeroLoc 通知")
+                    }
+                },
+                startAction = { SettingsItemIcon(MiuixIcons.Symbol.Notifications) },
+            )
+        }
+
         Card(
             modifier = Modifier
                 .fillMaxWidth()

@@ -49,6 +49,7 @@ class ConfigBackupCodecTest {
                 tileProvider = TileProvider.BAIDU_STANDARD,
                 defaultSearchProvider = SearchProvider.AMAP,
                 locateOnStartEnabled = false,
+                persistentNotificationEnabled = true,
                 routeSpeedMps = 6.0f,
                 loopMode = LoopMode.PING_PONG,
                 joystickOpacity = 0.65f,
@@ -106,6 +107,7 @@ class ConfigBackupCodecTest {
         assertEquals(expected.tileProvider, s.tileProvider)
         assertEquals(expected.defaultSearchProvider, s.defaultSearchProvider)
         assertEquals(expected.locateOnStartEnabled, s.locateOnStartEnabled)
+        assertEquals(expected.persistentNotificationEnabled, s.persistentNotificationEnabled)
         assertEquals(expected.routeSpeedMps, s.routeSpeedMps)
         assertEquals(expected.loopMode, s.loopMode)
         assertEquals(expected.joystickOpacity, s.joystickOpacity)
@@ -242,6 +244,7 @@ class ConfigBackupCodecTest {
         assertEquals(TileProvider.AMAP_STANDARD, s.tileProvider)
         assertEquals(SearchProvider.TENCENT, s.defaultSearchProvider)
         assertEquals(LoopMode.LOOP, s.loopMode)
+        assertFalse(s.persistentNotificationEnabled)
         assertEquals(40f, s.routeSpeedMps, 1e-6f)
         assertEquals(0.35f, s.joystickOpacity, 1e-6f)
         assertEquals(200f, s.joystickSizeDp, 1e-6f)

@@ -3,6 +3,7 @@ package io.github.aeroloc.xposed
 import android.app.Application
 import com.tencent.tencentmap.mapsdk.maps.TencentMapInitializer
 import io.github.aeroloc.xposed.data.AeroLocRepository
+import io.github.aeroloc.xposed.engine.PersistentLocationNotifier
 
 class AeroLocApplication : Application() {
     override fun onCreate() {
@@ -14,5 +15,6 @@ class AeroLocApplication : Application() {
             TencentMapInitializer.start(this)
         }.let { }
         AeroLocRepository.init(this)
+        PersistentLocationNotifier.start(this)
     }
 }

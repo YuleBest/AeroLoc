@@ -299,6 +299,7 @@ fun AeroLocApp() {
                                             onNavigate = { route ->
                                                 if (route !in rootBackStack) rootBackStack.add(route)
                                             },
+                                            onShowMessage = showMessage,
                                         )
                                     } else {
                                         val scrollBehavior = when (tab) {

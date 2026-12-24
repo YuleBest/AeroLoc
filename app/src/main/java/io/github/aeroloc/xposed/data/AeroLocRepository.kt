@@ -36,6 +36,7 @@ import java.io.File
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 object AeroLocRepository {
@@ -88,6 +89,9 @@ object AeroLocRepository {
 
     private val _locateOnStartEnabled = MutableStateFlow(true)
     val locateOnStartEnabled: StateFlow<Boolean> = _locateOnStartEnabled.asStateFlow()
+
+    private val _persistentNotificationEnabled = MutableStateFlow(false)
+    val persistentNotificationEnabled: StateFlow<Boolean> = _persistentNotificationEnabled.asStateFlow()
 
     private val _waypoints = MutableStateFlow<List<RouteWaypoint>>(emptyList())
     val waypoints: StateFlow<List<RouteWaypoint>> = _waypoints.asStateFlow()
@@ -478,6 +482,28 @@ object AeroLocRepository {
         }
     }
 
+    /**
+     * 磁贴快速开关等即时场景：在写入队列上串行执行同步 commit()，避免进程随即被杀丢失最后一笔配置。
+     */
+    fun flushLocalConfigSync() {
+        val ctx = appContext ?: return
+        val lp = getLocalFallbackPrefs(ctx) ?: return
+        val cfg = _config.value
+        val pending = remotePrefs == null
+        runCatching {
+            prefsWriteExecutor.submit(
+                java.util.concurrent.Callable {
+                    if (cfg.revision >= lastWrittenLocalRevision) {
+                        pushConfigToPrefs(lp, cfg, pendingLocalSync = pending, useCommit = true)
+                        lastWrittenLocalRevision = cfg.revision
+                    }
+                },
+            ).get(3, TimeUnit.SECONDS)
+        }.onFailure { err ->
+            recordSyncError("本地配置同步落盘失败: ${err.message}")
+        }.let { }
+    }
+
     fun flushLocalConfigNow() {
         val cfg = _config.value
         lastLocalDiskFlushMs = SystemClock.elapsedRealtime()
@@ -771,6 +797,14 @@ object AeroLocRepository {
         }
     }
 
+    fun setPersistentNotificationEnabled(enabled: Boolean) {
+        _persistentNotificationEnabled.value = enabled
+        appContext?.let {
+            getLocalUiPrefs(it)?.edit()
+                ?.putBoolean(ConfigKeys.KEY_PERSISTENT_NOTIFICATION_ENABLED, enabled)?.apply()
+        }
+    }
+
     fun setDefaultSearchProvider(provider: SearchProvider) {
         _defaultSearchProvider.value = provider
         appContext?.let {
@@ -817,6 +851,7 @@ object AeroLocRepository {
                     tileProvider = _tileProvider.value,
                     defaultSearchProvider = _defaultSearchProvider.value,
                     locateOnStartEnabled = _locateOnStartEnabled.value,
+                    persistentNotificationEnabled = _persistentNotificationEnabled.value,
                     routeSpeedMps = _routeSpeedMps.value,
                     loopMode = _loopMode.value,
                     joystickOpacity = _joystickOpacity.value,
@@ -869,6 +904,7 @@ object AeroLocRepository {
                 setTileProvider(s.tileProvider)
                 setDefaultSearchProvider(s.defaultSearchProvider)
                 setLocateOnStartEnabled(s.locateOnStartEnabled)
+                setPersistentNotificationEnabled(s.persistentNotificationEnabled)
                 setRouteSpeedMps(s.routeSpeedMps)
                 setLoopMode(s.loopMode)
                 setJoystickOpacity(s.joystickOpacity)
@@ -1081,6 +1117,7 @@ object AeroLocRepository {
         _tencentApiKey.value = prefs.getString(ConfigKeys.KEY_TENCENT_API_KEY, "").orEmpty().trim()
         _tencentMapSdkKey.value = prefs.getString(ConfigKeys.KEY_TENCENT_MAP_SDK_KEY, "").orEmpty().trim()
         _locateOnStartEnabled.value = prefs.getBoolean(ConfigKeys.KEY_LOCATE_ON_START_ENABLED, true)
+        _persistentNotificationEnabled.value = prefs.getBoolean(ConfigKeys.KEY_PERSISTENT_NOTIFICATION_ENABLED, false)
         _favoriteApps.value = prefs.getStringSet(ConfigKeys.KEY_FAVORITE_APPS, emptySet())
             ?.toSet()
             ?: emptySet()
