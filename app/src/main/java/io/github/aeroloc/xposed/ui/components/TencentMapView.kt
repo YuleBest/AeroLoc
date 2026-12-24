@@ -288,7 +288,8 @@ fun TencentMapView(
                 val bestMode = display?.supportedModes
                     ?.filter { mode ->
                         currentMode == null ||
-                            (mode.width == currentMode.width && mode.height == currentMode.height)
+                            (mode.physicalWidth == currentMode.physicalWidth &&
+                                mode.physicalHeight == currentMode.physicalHeight)
                     }
                     ?.maxByOrNull { it.refreshRate }
                 val attrs = window.attributes
